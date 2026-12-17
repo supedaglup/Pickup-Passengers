@@ -1,0 +1,247 @@
+--[[
+	Pickup Passengers - menus
+	--------------------------
+	Adds the truck bed options to the vanilla vehicle menus:
+
+	  Outside the truck (right-click menu + vehicle radial menu):
+	    "Ride in truck bed (left / right)"  -> walks to the tailgate and climbs in,
+	                                           using the vanilla enter flow.
+
+	  Riding in the bed (radial menu, and right-click where available):
+	    "Hop out (left / right side)"       -> leave over the side (stopped)
+	    "Jump out! (left / right side)"     -> bail out while moving (sandbox)
+	    "Move to other side of bed"         -> seat switch within the bed only
+
+	Also stops seat switching between the cabin and the bed in both directions.
+
+	All hooks wrap the vanilla functions (they call the original first), so other
+	vehicle mods that do the same keep working.
+]]
+
+require "Vehicles/ISUI/ISVehicleMenu"
+require "Vehicles/TimedActions/ISSwitchVehicleSeat"
+require "PickupPassengers/PP_ExitTruckBed"
+
+local PP = PickupPassengers
+
+local ICON_DIR = "media/ui/pickuppassengers/"
+local function icon(name)
+	return getTexture(ICON_DIR .. name .. ".png")
+end
+
+local function playerObjFrom(player)
+	if type(player) == "number" then return getSpecificPlayer(player) end
+	return player
+end
+
+---------------------------------------------------------------------------
+-- Climbing in
+---------------------------------------------------------------------------
+
+-- Uses the vanilla enter flow: path to the seat's outside area (tailgate),
+-- then ISEnterVehicle. Vanilla handles walking, blocked spots and MP sync.
+function PP.onRideInBed(playerObj, vehicle, seat)
+	if not PP.canEnterSeat(playerObj, vehicle, seat) then return end
+	if ISVehicleMenu.onEnter then
+		ISVehicleMenu.onEnter(playerObj, vehicle, seat)
+	else
+		ISTimedActionQueue.add(ISEnterVehicle:new(playerObj, vehicle, seat))
+	end
+end
+
+local function seatLabelKey(info, seat, baseLeft, baseRight, baseNone)
+	local label = info.label[seat]
+	if label == "Left" then return baseLeft end
+	if label == "Right" then return baseRight end
+	return baseNone
+end
+
+-- Right-click menu while standing next to a truck
+local orig_FillMenuOutsideVehicle = ISVehicleMenu.FillMenuOutsideVehicle
+function ISVehicleMenu.FillMenuOutsideVehicle(player, context, vehicle, test)
+	local result = orig_FillMenuOutsideVehicle(player, context, vehicle, test)
+	if test then return result end
+
+	local ok, err = pcall(function()
+		local playerObj = playerObjFrom(player)
+		if not playerObj or not vehicle or not context then return end
+		if playerObj:getVehicle() then return end
+		local info = PP.getInfo(vehicle)
+		if not info or not info.hasBed then return end
+
+		local options = {}
+		for _, seat in ipairs(info.bedSeats) do
+			if PP.canEnterSeat(playerObj, vehicle, seat) then
+				table.insert(options, seat)
+			end
+		end
+		if #options == 0 then return end
+
+		if #options == 1 then
+			local seat = options[1]
+			local key = seatLabelKey(info, seat, "ContextMenu_PP_RideLeft", "ContextMenu_PP_RideRight", "ContextMenu_PP_RideTruckBed")
+			context:addOption(PP.text(key), playerObj, PP.onRideInBed, vehicle, seat)
+		else
+			local parent = context:addOption(PP.text("ContextMenu_PP_RideTruckBed"), playerObj, nil)
+			local sub = ISContextMenu:getNew(context)
+			context:addSubMenu(parent, sub)
+			for _, seat in ipairs(options) do
+				local key = seatLabelKey(info, seat, "ContextMenu_PP_RideLeft", "ContextMenu_PP_RideRight", "ContextMenu_PP_RideTruckBed")
+				sub:addOption(PP.text(key), playerObj, PP.onRideInBed, vehicle, seat)
+			end
+		end
+	end)
+	if not ok then PP.log("FillMenuOutsideVehicle hook error: " .. tostring(err)) end
+
+	return result
+end
+
+---------------------------------------------------------------------------
+-- Leaving / moving around inside the bed
+---------------------------------------------------------------------------
+
+function PP.onHopOut(playerObj, side, bailOut)
+	if not PP.isRidingInBed(playerObj) then return end
+	ISTimedActionQueue.add(ISExitTruckBed:new(playerObj, side, bailOut))
+end
+
+function PP.onMoveOtherSide(playerObj)
+	local vehicle = playerObj:getVehicle()
+	if not vehicle then return end
+	local seat = vehicle:getSeat(playerObj)
+	local other = PP.getOtherBedSeat(vehicle, seat)
+	if other == nil then return end
+	if not vehicle:isSeatInstalled(other) or vehicle:isSeatOccupied(other) then return end
+	ISTimedActionQueue.add(ISSwitchVehicleSeat:new(playerObj, other))
+end
+
+local function vehicleIsStopped(vehicle)
+	local stopped = PP.try(vehicle, "isStopped")
+	if stopped == nil then
+		stopped = math.abs(vehicle:getCurrentSpeedKmHour()) < 0.5
+	end
+	return stopped
+end
+
+-- Builds the list of { textKey, iconName, func, args... } for a bed rider
+local function buildInsideOptions(playerObj)
+	local vehicle = playerObj:getVehicle()
+	local seat = vehicle:getSeat(playerObj)
+	local options = {}
+
+	local stopped = vehicleIsStopped(vehicle)
+	local speed = math.abs(vehicle:getCurrentSpeedKmHour())
+	local canBail = (not stopped) and PP.option("AllowBailOutWhileMoving") and speed <= PP.option("BailOutMaxSpeed")
+
+	local hasLeft = PP.getAreaWorldPos(vehicle, PP.EXIT_AREA_LEFT) ~= nil
+	local hasRight = PP.getAreaWorldPos(vehicle, PP.EXIT_AREA_RIGHT) ~= nil
+
+	if stopped then
+		if hasLeft then table.insert(options, { "ContextMenu_PP_HopOutLeft", "hopout_left", PP.onHopOut, playerObj, "left", false }) end
+		if hasRight then table.insert(options, { "ContextMenu_PP_HopOutRight", "hopout_right", PP.onHopOut, playerObj, "right", false }) end
+	elseif canBail then
+		if hasLeft then table.insert(options, { "ContextMenu_PP_JumpOutLeft", "hopout_left", PP.onHopOut, playerObj, "left", true }) end
+		if hasRight then table.insert(options, { "ContextMenu_PP_JumpOutRight", "hopout_right", PP.onHopOut, playerObj, "right", true }) end
+	end
+
+	local other = PP.getOtherBedSeat(vehicle, seat)
+	if other ~= nil and vehicle:isSeatInstalled(other) and not vehicle:isSeatOccupied(other) then
+		table.insert(options, { "ContextMenu_PP_MoveOtherSide", "switch_bed", PP.onMoveOtherSide, playerObj })
+	end
+
+	return options
+end
+
+-- Vehicle radial menu (V key). Vanilla's showRadialMenu handles both the
+-- inside and the outside menu (it calls showRadialMenuOutside itself), so one
+-- hook covers both and we branch on whether the player is seated.
+local orig_showRadialMenu = ISVehicleMenu.showRadialMenu
+function ISVehicleMenu.showRadialMenu(playerObj)
+	orig_showRadialMenu(playerObj)
+
+	local ok, err = pcall(function()
+		if not playerObj then return end
+		local menu = getPlayerRadialMenu(playerObj:getPlayerNum())
+		if not menu then return end
+		local visible = PP.try(menu, "isReallyVisible")
+		if visible == false then return end
+
+		local vehicle = playerObj:getVehicle()
+		if vehicle then
+			if not PP.isRidingInBed(playerObj) then return end
+			for _, opt in ipairs(buildInsideOptions(playerObj)) do
+				menu:addSlice(PP.text(opt[1]), icon(opt[2]), opt[3], opt[4], opt[5], opt[6])
+			end
+		else
+			local near = nil
+			if ISVehicleMenu.getVehicleToInteractWith then
+				near = ISVehicleMenu.getVehicleToInteractWith(playerObj)
+			end
+			near = near or PP.try(playerObj, "getNearVehicle") or PP.try(playerObj, "getUseableVehicle")
+			if not near then return end
+			local info = PP.getInfo(near)
+			if not info or not info.hasBed then return end
+			-- One slice per free bed seat
+			for _, seat in ipairs(info.bedSeats) do
+				if PP.canEnterSeat(playerObj, near, seat) then
+					local key = seatLabelKey(info, seat, "ContextMenu_PP_RideLeft", "ContextMenu_PP_RideRight", "ContextMenu_PP_RideTruckBed")
+					local iconName = (info.label[seat] == "Right") and "ride_right" or "ride_left"
+					menu:addSlice(PP.text(key), icon(iconName), PP.onRideInBed, playerObj, near, seat)
+				end
+			end
+		end
+	end)
+	if not ok then PP.log("showRadialMenu hook error: " .. tostring(err)) end
+end
+
+-- Right-click menu while seated (only exists in some game versions)
+if ISVehicleMenu.FillMenuInsideVehicle then
+	local orig_FillMenuInsideVehicle = ISVehicleMenu.FillMenuInsideVehicle
+	function ISVehicleMenu.FillMenuInsideVehicle(player, context, vehicle, test)
+		local result = orig_FillMenuInsideVehicle(player, context, vehicle, test)
+		if test then return result end
+		local ok, err = pcall(function()
+			local playerObj = playerObjFrom(player)
+			if not playerObj or not context then return end
+			if not PP.isRidingInBed(playerObj) then return end
+			local options = buildInsideOptions(playerObj)
+			if #options == 0 then return end
+			local parent = context:addOption(PP.text("ContextMenu_PP_TruckBed"), playerObj, nil)
+			local sub = ISContextMenu:getNew(context)
+			context:addSubMenu(parent, sub)
+			for _, opt in ipairs(options) do
+				sub:addOption(PP.text(opt[1]), opt[4], opt[3], opt[5], opt[6])
+			end
+		end)
+		if not ok then PP.log("FillMenuInsideVehicle hook error: " .. tostring(err)) end
+		return result
+	end
+end
+
+---------------------------------------------------------------------------
+-- No climbing between the cabin and the bed
+---------------------------------------------------------------------------
+-- The vehicle script already only links the two bed seats to each other, so
+-- the engine's canSwitchSeat() says no. This is a second guard in case another
+-- mod or UI tries to force it.
+local orig_switchIsValid = ISSwitchVehicleSeat.isValid
+function ISSwitchVehicleSeat:isValid()
+	if not orig_switchIsValid(self) then return false end
+	local ok, allowed = pcall(function()
+		local character = self.character
+		local vehicle = (character and character:getVehicle()) or self.vehicle
+		if not vehicle then return true end
+		local info = PP.getInfo(vehicle)
+		if not info or not info.hasBed then return true end
+		local seatFrom = vehicle:getSeat(character)
+		local seatTo = self.seatTo
+		if seatTo == nil then return true end
+		local fromBed = info.isBed[seatFrom] == true
+		local toBed = info.isBed[seatTo] == true
+		return fromBed == toBed
+	end)
+	if ok and allowed == false then return false end
+	return true
+end
+
+PP.log("menus loaded")

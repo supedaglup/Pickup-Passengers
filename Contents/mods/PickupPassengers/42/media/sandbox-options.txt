@@ -1,0 +1,55 @@
+VERSION = 1,
+
+option PickupPassengers.AllowBailOutWhileMoving
+{
+	type = boolean,
+	default = true,
+	page = PickupPassengers,
+	translation = PP_AllowBailOutWhileMoving,
+}
+
+option PickupPassengers.BailOutMaxSpeed
+{
+	type = integer,
+	min = 0,
+	max = 120,
+	default = 40,
+	page = PickupPassengers,
+	translation = PP_BailOutMaxSpeed,
+}
+
+option PickupPassengers.StumbleEnabled
+{
+	type = boolean,
+	default = true,
+	page = PickupPassengers,
+	translation = PP_StumbleEnabled,
+}
+
+option PickupPassengers.StumbleSpeed
+{
+	type = integer,
+	min = 0,
+	max = 120,
+	default = 25,
+	page = PickupPassengers,
+	translation = PP_StumbleSpeed,
+}
+
+option PickupPassengers.CrashThreshold
+{
+	type = integer,
+	min = 1,
+	max = 60,
+	default = 12,
+	page = PickupPassengers,
+	translation = PP_CrashThreshold,
+}
+
+option PickupPassengers.ThrownOnCrash
+{
+	type = boolean,
+	default = false,
+	page = PickupPassengers,
+	translation = PP_ThrownOnCrash,
+}

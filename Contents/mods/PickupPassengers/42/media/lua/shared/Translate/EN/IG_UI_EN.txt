@@ -1,0 +1,6 @@
+IG_UI_EN = {
+	IGUI_PP_LostFooting = "Lost footing!",
+	IGUI_PP_ThrownOut = "Thrown from the truck!",
+	IGUI_PP_BedBlocked = "Tailgate blocked",
+	IGUI_PP_TooFast = "Too fast to jump!",
+}

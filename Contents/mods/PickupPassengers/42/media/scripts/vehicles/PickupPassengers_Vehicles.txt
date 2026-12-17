@@ -1,0 +1,211 @@
+/*
+	Pickup Passengers - truck bed seats
+	=====================================
+	This file does NOT replace any vanilla vehicle file. It re-opens each vanilla
+	pickup definition and adds two extra passenger slots (seat index 2 and 3) that
+	sit in the open truck bed, plus the ground "areas" used to climb in at the
+	tailgate and hop out over either side.
+
+	Conventions the Lua side relies on (keep them if you add your own trucks):
+	  - passenger ids start with "TruckBed"            -> treated as a bed seat
+	  - outside area name starts with "TruckBedSeat"    -> entry point (tailgate)
+	  - areas "TruckBedExitLeft" / "TruckBedExitRight"  -> side hop-out points
+	  - hasRoof = false  -> the game lets the rider stand up, aim and fire
+	  - showPassenger = true -> the rider is drawn in the bed instead of hidden
+
+	Coordinates are in vehicle-local units: x = left(+)/right(-),
+	y = up(+)/down(-), z = front(+)/back(-). Tune "position inside" if riders float
+	or clip; tune the areas if the climb-in/hop-out spots look wrong.
+*/
+
+module Base
+{
+	template vehicle PickupPassengers_TruckBed
+	{
+		passenger TruckBedLeft
+		{
+			hasRoof = false,
+			showPassenger = true,
+			position inside
+			{
+				offset = 0.2300 -0.1200 -0.6500,
+				rotate = 0.0000 0.0000 0.0000,
+			}
+			position outside
+			{
+				offset = 0.2300 -0.4670 -1.6000,
+				rotate = 0.0000 0.0000 0.0000,
+				area = TruckBedSeatLeft,
+			}
+			switchSeat 3
+			{
+				anim = SwitchSeat,
+				rate = 1.5,
+				sound = VehicleSwitchSeat,
+			}
+		}
+
+		passenger TruckBedRight
+		{
+			hasRoof = false,
+			showPassenger = true,
+			position inside
+			{
+				offset = -0.2300 -0.1200 -0.6500,
+				rotate = 0.0000 0.0000 0.0000,
+			}
+			position outside
+			{
+				offset = -0.2300 -0.4670 -1.6000,
+				rotate = 0.0000 0.0000 0.0000,
+				area = TruckBedSeatRight,
+			}
+			switchSeat 2
+			{
+				anim = SwitchSeat,
+				rate = 1.5,
+				sound = VehicleSwitchSeat,
+			}
+		}
+
+		/* Where you stand to climb in: behind the tailgate. */
+		area TruckBedSeatLeft
+		{
+			xywh = 0.2300 -1.6000 0.4725 0.4725,
+		}
+		area TruckBedSeatRight
+		{
+			xywh = -0.2300 -1.6000 0.4725 0.4725,
+		}
+
+		/* Where you land when hopping out over the side. */
+		area TruckBedExitLeft
+		{
+			xywh = 0.9500 -0.6500 0.4725 0.4725,
+		}
+		area TruckBedExitRight
+		{
+			xywh = -0.9500 -0.6500 0.4725 0.4725,
+		}
+	}
+
+	/* ---------- Chevalier D6 (PickUpTruck family) ---------- */
+	vehicle PickUpTruck
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpTruck_Camo
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpTruckMccoy
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpTruckJPLandscaping
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpTruckLightsRanger
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpTruckLightsFire
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpTruckLightsFossoil
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpTruckLightsAirport
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpTruckLightsAirportSecurity
+	{
+		template = PickupPassengers_TruckBed,
+	}
+
+	/* ---------- Dash Bulldriver (PickUpVan family) ---------- */
+	vehicle PickUpVan
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVan_Camo
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVanMccoy
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVanBrickingIt
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVanBuilder
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVanCallowayLandscaping
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVanHeltonMetalWorking
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVanKimbleKonstruction
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVanMarchRidgeConstruction
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVanMetalworker
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVanYingsWood
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVanWeldingbyCamille
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVanLightsCarpenter
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVanLightsFire
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVanLightsFossoil
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVanLightsKentuckyLumber
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVanLightsPolice
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVanLightsRanger
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVanLightsStatePolice
+	{
+		template = PickupPassengers_TruckBed,
+	}
+	vehicle PickUpVanLightsLouisvilleCounty
+	{
+		template = PickupPassengers_TruckBed,
+	}
+}
