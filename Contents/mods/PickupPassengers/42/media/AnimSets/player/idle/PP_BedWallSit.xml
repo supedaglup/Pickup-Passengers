@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	Pickup Passengers: sitting on a truck bed wall.
+	Plays the game's own "sitting on a chair" animation (Bob_SatChair) while
+	the mod sets the PP_BedWallSit and PP_BedSitOk variables on the player.
+	It has four conditions so it wins over the normal idle entries
+	(the game picks the entry with the most matching conditions).
+-->
+<animNode>
+	<m_Name>PP_BedWallSit</m_Name>
+	<m_AnimName>Bob_SatChair</m_AnimName>
+	<m_BlendTime>0.30</m_BlendTime>
+	<m_BlendOutTime>0.20</m_BlendOutTime>
+	<m_SpeedScale>0.48</m_SpeedScale>
+	<m_SyncTrackingEnabled>false</m_SyncTrackingEnabled>
+	<m_Conditions x_name="5d1e8a60-2b8f-4a1c-9f2e-7c0a1b3d4e51">
+		<m_Name>PP_BedWallSit</m_Name>
+		<m_Type>BOOL</m_Type>
+		<m_Value>true</m_Value>
+	</m_Conditions>
+	<m_Conditions x_name="6e2f9b71-3c90-4b2d-8a3f-8d1b2c4e5f62">
+		<m_Name>PP_BedSitOk</m_Name>
+		<m_Type>BOOL</m_Type>
+		<m_Value>true</m_Value>
+	</m_Conditions>
+	<m_Conditions x_name="7f3a0c82-4da1-4c3e-9b4a-9e2c3d5f6a73">
+		<m_Name>isTurning90</m_Name>
+		<m_Type>BOOL</m_Type>
+		<m_Value>false</m_Value>
+	</m_Conditions>
+	<m_Conditions x_name="8a4b1d93-5eb2-4d4f-8c5b-af3d4e6a7b84">
+		<m_Name>isTurningAround</m_Name>
+		<m_Type>BOOL</m_Type>
+		<m_Value>false</m_Value>
+	</m_Conditions>
+	<m_Events x_name="9b5c2ea4-6fc3-4e5a-9d6c-b04e5f7b8c95">
+		<m_EventName>FlagWhileAlive</m_EventName>
+		<m_Time>Start</m_Time>
+		<m_ParameterValue>hideEquippedHandL</m_ParameterValue>
+	</m_Events>
+	<m_Events x_name="ac6d3fb5-70d4-4f6b-8e7d-c15f6a8c9da6">
+		<m_EventName>FlagWhileAlive</m_EventName>
+		<m_Time>Start</m_Time>
+		<m_ParameterValue>hideEquippedHandR</m_ParameterValue>
+	</m_Events>
+</animNode>
