@@ -79,7 +79,7 @@ end
 ---------------------------------------------------------------------------
 
 -- { [vehicle] = { v = vehicle, riders = { player, ... }, sides = { left = true } } }
-local function trucksWithRiders()
+function Z.trucksWithRiders()
 	local list = {}
 	local function add(v, p, side)
 		if not v or not v:getScript() or PP.bedCovered(v) then return end
@@ -95,12 +95,12 @@ local function trucksWithRiders()
 		add(r.vehicle, r.player, r.side)
 	end
 	-- Other players' bed riders (known from the riderLoad messages, PP_Load.lua)
-	if isClient() and PP.load and PP.load.remote and getVehicleById then
+	if isClient() and PP.load and PP.load.remote then
 		for id, e in pairs(PP.load.remote) do
 			local p = getPlayerByOnlineID(id)
 			if p and not p:getVehicle() and e.vehicle and e.vehicle >= 0 then
-				local ok, v = pcall(getVehicleById, e.vehicle)
-				if ok and v and PP.hasBed(v) then
+				local v = PP.vehicleById(e.vehicle)
+				if v and PP.hasBed(v) then
 					add(v, p, PP.ride.nearestSide(v, p:getX(), p:getY()))
 				end
 			end
@@ -332,7 +332,7 @@ local function tick()
 	if not PP.option("ZombieGrab") then return end
 	if not PP.ride or not PP.ride.riders then return end
 	local now = getTimestampMs()
-	local trucks = trucksWithRiders()
+	local trucks = Z.trucksWithRiders()
 
 	-- Let go of zombies whose truck has no riders or goes too fast
 	for z, c in pairs(Z.claims) do
@@ -368,9 +368,8 @@ end)
 -- MP: the server passes every bang on to all players (PP_Server.lua).
 Events.OnServerCommand.Add(function(module, command, args)
 	if module ~= PP.COMMAND_MODULE or command ~= "truckBang" or type(args) ~= "table" then return end
-	if not getVehicleById then return end
-	local ok, v = pcall(getVehicleById, tonumber(args.vehicle) or -1)
-	if ok and v then Z.onBang(v, tonumber(args.x) or v:getX(), tonumber(args.y) or v:getY()) end
+	local v = PP.vehicleById(args.vehicle)
+	if v then Z.onBang(v, tonumber(args.x) or v:getX(), tonumber(args.y) or v:getY()) end
 end)
 
 PP.log("zombie bangs loaded")

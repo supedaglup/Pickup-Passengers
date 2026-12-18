@@ -335,11 +335,11 @@ function R.onTruckBang(r, x, y)
 	if speed > PP.option("ZombieGrabSpeed") then return false end
 	if not r.loggedBang then
 		r.loggedBang = true
-		PP.log(string.format("zombie banged on the truck (speed=%.1f, knock-off chance=%.0f%%)",
+		PP.log(string.format("truck hit while riding (speed=%.1f, knock-off chance=%.0f%%)",
 			speed, R.grabChance(v)))
 	end
 	if ZombRand(100) < R.grabChance(v) then
-		PP.log("knocked off the bed by a zombie banging on the truck")
+		PP.log("knocked off the bed by a hit on the truck")
 		R.dismount(p, nearestSide(v, x, y), true, true)
 		return true
 	end

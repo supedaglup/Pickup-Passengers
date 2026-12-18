@@ -354,3 +354,30 @@ Vanilla can't do this: the attack-vehicle state needs a target inside the vehicl
 Vanilla attacks on the truck (zombies after someone in the cab) still count through their sound, as in 13a. The mod's own bangs are skipped there (BumpType check), so nothing is counted twice.
 
 All of this is untested in game.
+
+### 13d. v0.5.3: PvP, players hitting the truck bed
+The user kept the animation-based zombie knock-offs (13c) and asked for PvP:
+- a rider can still be shot or hit in melee as usual;
+- a melee swing at the bed that doesn't land on a rider gives the same knock-off chance as a zombie bang;
+- so does a swing at the bed with nobody targeted.
+
+Bed riders are on-foot players, so vanilla PvP (shots, melee that the game lets land) needs no code. Whether vanilla melee from the ground reaches a rider 0.28 levels up is unknown; if not, those swings become bed hits.
+
+PP_BedHits.lua:
+- **The swing.** On the attacker's game, `Events.OnWeaponSwingHitPoint(player, weapon)` fires at the hit moment (vanilla uses it in ISReloadWeaponAction). It's ignored for:
+  - ranged weapons (`isRanged`), so fists and melee weapons count;
+  - attackers in a vehicle or riding a bed;
+  - other floor levels.
+- **Does it reach the bed?** Points 0.5, 0.75 and 1.0 × the weapon's reach (`getMaxRange`, clamped 0.6–1.6) in front of the attacker (`getForwardDirection`) are checked against points along the bed: both side areas, both tailgate areas, the middle and halfway to the tailgate. Within 0.75 tiles is a hit. The attacker must be within 2.5 tiles of the bed's middle. The trucks with riders come from `PP.bang.trucksWithRiders()`, which covers local and remote riders.
+- **Did the game's own hit land?** After 250 ms: if `Events.OnWeaponHitCharacter` in that window was this attacker hitting a rider of that truck, it was a normal hit and nothing more happens.
+- **The server** (`bedHit`) requires:
+  - `PVP` on;
+  - the attacker outside `NonPvpZone`;
+  - the attacker within 5 tiles of the truck.
+
+  It passes the hit on with the attacker's PvP state (`getSafety():isEnabled()`).
+- **Each rider's own game** skips a rider in a non-PvP zone, and skips when `SafetySystem` is on and neither player is in PvP mode (the vanilla rule from the server option tooltip). Otherwise it rolls `R.onTruckBang` (speed-scaled chance, lands on the attacker's side).
+- **Single player** split-screen: only with `IsoPlayer.getCoopPVP()`, applied locally.
+- Not handled: faction PvP settings.
+
+Also new: `PP.vehicleById` in PP_Core.lua. It uses `getVehicleById` (seen only in vanilla server code), or else searches `getCell():getVehicles()`. PP_ZombieBang.lua now uses it too.

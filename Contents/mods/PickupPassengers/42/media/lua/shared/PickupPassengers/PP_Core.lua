@@ -12,7 +12,7 @@
 PickupPassengers = PickupPassengers or {}
 local PP = PickupPassengers
 
-PP.VERSION = "0.5.2"
+PP.VERSION = "0.5.3"
 
 -- Naming conventions (see the vehicle script file for the full explanation)
 PP.SEAT_ID_PREFIX   = "TruckBed"      -- passenger id prefix        -> bed seat
@@ -221,6 +221,27 @@ function PP.cargoContainer(vehicle)
 		local part = try(vehicle, "getPartById", id)
 		local container = part and try(part, "getItemContainer")
 		if container then return container end
+	end
+	return nil
+end
+
+-- The vehicle with this id (vehicle:getId()), or nil. Uses the game's
+-- getVehicleById where it exists (seen in vanilla server code only), else
+-- looks through the vehicles loaded around the player.
+function PP.vehicleById(id)
+	id = tonumber(id)
+	if not id or id < 0 then return nil end
+	if getVehicleById then
+		local ok, v = pcall(getVehicleById, id)
+		if ok and v then return v end
+	end
+	local cell = getCell and getCell()
+	local list = cell and try(cell, "getVehicles")
+	if list then
+		for i = 0, list:size() - 1 do
+			local v = list:get(i)
+			if v and try(v, "getId") == id then return v end
+		end
 	end
 	return nil
 end

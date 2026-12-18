@@ -1,4 +1,4 @@
-# In-game test checklist (v0.5.2)
+# In-game test checklist (v0.5.3)
 
 Test in single player first, then on the dedicated server with two players. Make sure the game is **not paused** when you right-click; the game opens no right-click menus while paused.
 
@@ -47,7 +47,7 @@ After a test, open `C:\Users\<you>\Zomboid\console.txt` and search for `PickupPa
 - [ ] Rolling slowly (about 5 km/h): knock-offs are clearly rarer.
 - [ ] Driving faster than 8 km/h: zombies are left alone, no knock-offs.
 - [ ] With someone in the cab too: zombies after them bang on the cab the vanilla way, and those bangs can knock you off as well.
-- [ ] `console.txt` shows `zombie heading for the truck bed`, `started banging`, `bang animation landed (marker seen)` and `zombie banged on the truck`. Tell me if it says `did not play` or `ended without its marker`.
+- [ ] `console.txt` shows `zombie heading for the truck bed`, `started banging`, `bang animation landed (marker seen)` and `truck hit while riding`. Tell me if it says `did not play` or `ended without its marker`.
 
 ## F2. Rear window
 - [ ] On the bed, right-click or V: **Smash rear window** breaks it (bare hands: glass cut, as usual).
@@ -88,6 +88,16 @@ After a test, open `C:\Users\<you>\Zomboid\console.txt` and search for `PickupPa
 - [ ] B disconnects while riding and reconnects: B ends up on the ground next to the truck, unhurt.
 - [ ] B on the bed, A in the cab, truck stopped near zombies: B sees them bang on the truck and gets knocked off now and then; A sees the same.
 - [ ] B rides on the bed carrying a lot; A opens the bed container: its weight includes B. Same with B in a van cargo seat.
+
+## J. PvP (dedicated server with PvP on, 2 players)
+- [ ] A on the ground shoots B sitting on the bed: B gets hit like anyone else.
+- [ ] Same with B standing (aiming) on the bed.
+- [ ] A swings a melee weapon at B from beside the bed. Either B takes a normal hit (health panel), or, if the game's hit doesn't reach B, it counts as hitting the bed: roughly 1 swing in 3 knocks B off onto their back, on A's side.
+- [ ] A swings at the tailgate or the empty side of the bed: same knock-off chance for B.
+- [ ] Fists work too. A gun swing (shove) or a shot at the truck does not count.
+- [ ] Both A and B with PvP safety on (skull icon crossed out): A's swings at the bed never knock B off.
+- [ ] Inside a non-PvP zone: never knocked off by players.
+- [ ] `console.txt` on B's game shows `a player hit the truck bed` for each counted hit.
 
 ## Reporting back
 For each failed item: what you did, what happened, and a screenshot if it's about position. I can read `console.txt` myself.
