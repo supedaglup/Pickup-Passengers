@@ -381,3 +381,23 @@ PP_BedHits.lua:
 - Not handled: faction PvP settings.
 
 Also new: `PP.vehicleById` in PP_Core.lua. It uses `getVehicleById` (seen only in vanilla server code), or else searches `getCell():getVehicles()`. PP_ZombieBang.lua now uses it too.
+
+### 13e. v0.5.5: harder to knock off, stance matters, own side, bumps throw riders off
+The user found knock-offs far too easy. They asked for:
+- a lower base chance;
+- standing in a moving truck to be easier to knock off, by hits and by bumps;
+- standing in a stopped truck to be harder than sitting;
+- falling off on the rider's own side, not the zombie's.
+
+- **Base.** `ZombieGrabChanceStopped` (30) is renamed `KnockOffChance`, with default 15. The rename makes existing worlds and servers take the new default instead of their saved 30. The speed scaling (`R.grabChance`) is unchanged: full when stopped, 0 at `ZombieGrabSpeed`.
+- **Stance** (`R.knockChance(r)`):
+
+  | How the rider rides | Factor |
+  |---|---|
+  | Sitting | ×1 |
+  | Standing, truck stopped (below 0.5 km/h) | ×0.5 |
+  | Standing, truck moving | ×2 |
+
+  It applies to zombie bangs and PvP bed hits (both go through `R.onTruckBang`). The roll is out of 1000, so fractional percentages count.
+- **Side.** Every knock-off, crash throw and bump throw calls `R.dismount(p, r.side, ...)`. `R.dismount` already falls back to the other side or the tailgate if that side is blocked.
+- **Bumps.** New option `BumpFallOffChance` (default 20). When a standing rider's stumble roll hits, that share of the stumbles throws them off instead of sitting them down. In a crash (speed drop of at least `CrashThreshold`) it's twice that. `ThrownOnCrash` still forces a throw at 30 km/h or more. A throw is a knock-down landing, hurt by speed (`PP.requestLandingHurt`). Seated riders still never stumble.

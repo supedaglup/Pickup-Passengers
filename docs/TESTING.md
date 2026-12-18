@@ -1,4 +1,4 @@
-# In-game test checklist (v0.5.4)
+# In-game test checklist (v0.5.5)
 
 Test in single player first, then on the dedicated server with two players. Make sure the game is **not paused** when you right-click; the game opens no right-click menus while paused.
 
@@ -37,12 +37,15 @@ After a test, open `C:\Users\<you>\Zomboid\console.txt` and search for `PickupPa
 ## E. Riding a moving truck (needs a second player, or let the truck roll)
 - [ ] You stay on the bed and move smoothly with the truck.
 - [ ] Standing above 25 km/h, now and then you lose your footing and sit down (no pop-up text).
+- [ ] Keep standing above 25 km/h (it happens more often off-road): now and then a stumble throws you off the truck instead, onto the side you sat on, hurt by the speed. About 1 stumble in 5.
 - [ ] **Jump out!** at about 20 km/h: stagger, a couple of scrapes.
 - [ ] **Jump out!** at 70+ km/h: fall, many scrapes and cuts, often a fracture (health panel).
 
 ## F. Zombies (Chevalier D6)
 - [ ] Truck stopped, you on the bed, nobody in the cab. Zombies come: they never scratch or bite you up on the bed. They walk up to the bed beside you (or behind the tailgate) and bang on the truck with the door-bang animation; you hear the truck thump.
-- [ ] Roughly 1 bang in 3 knocks you off: you land **on your back** beside the truck, on the side of the zombie that banged. Down there they attack you as usual.
+- [ ] Sitting, truck stopped: roughly 1 bang in 7 knocks you off. You land **on your back** on the side you were sitting on, even if the zombie banged on the other side. Down there they attack you as usual.
+- [ ] Standing (aiming), truck stopped: knock-offs are about half as common as sitting.
+- [ ] Standing while the truck rolls slowly (2 to 4 km/h): knock-offs are more common than sitting at the same speed.
 - [ ] After you're knocked off, the zombies stop banging and come for you.
 - [ ] Rolling slowly (about 5 km/h): knock-offs are clearly rarer.
 - [ ] Driving faster than 8 km/h: zombies are left alone, no knock-offs.
@@ -92,7 +95,7 @@ After a test, open `C:\Users\<you>\Zomboid\console.txt` and search for `PickupPa
 ## J. PvP (dedicated server with PvP on, 2 players)
 - [ ] A on the ground shoots B sitting on the bed: B gets hit like anyone else.
 - [ ] Same with B standing (aiming) on the bed.
-- [ ] A swings a melee weapon at B from beside the bed. Either B takes a normal hit (health panel), or, if the game's hit doesn't reach B, it counts as hitting the bed: roughly 1 swing in 3 knocks B off onto their back, on A's side.
+- [ ] A swings a melee weapon at B from beside the bed. Either B takes a normal hit (health panel), or, if the game's hit doesn't reach B, it counts as hitting the bed: roughly 1 swing in 7 knocks B off onto their back, on the side B sat on.
 - [ ] A swings at the tailgate or the empty side of the bed: same knock-off chance for B.
 - [ ] Fists work too. A gun swing (shove) or a shot at the truck does not count.
 - [ ] Both A and B with PvP safety on (skull icon crossed out): A's swings at the bed never knock B off.

@@ -295,25 +295,43 @@ end
 --   - Vanilla zombies after someone sitting INSIDE the truck bang on it too
 --     (their "attackvehicle" state, sound ZombieThumpVehicle). Those bangs
 --     are seen by their sound here (R.zombieContact).
---   - Each bang on a stopped or slow truck: ZombieGrabChanceStopped % per
---     rider when stopped, falling steadily to 0 % at ZombieGrabSpeed
---     (R.grabChance). A rider knocked off lands on their back on the side of
---     the zombie that banged, where zombies attack them like anyone on the
---     ground.
+--   - Each bang (or player hit, PP_BedHits.lua) on a stopped or slow truck
+--     gives each rider a knock-off chance (R.knockChance, v0.5.5):
+--       base       KnockOffChance % (default 15) with the truck stopped,
+--                  falling steadily to 0 % at ZombieGrabSpeed
+--       sitting    x 1
+--       standing, truck stopped   x 0.5 (feet planted, holding on)
+--       standing, truck moving    x 2   (already off balance)
+--     A rider knocked off lands on their back on the side they sat on.
 local SCAN_MS = 250
 local SCAN_RANGE = 3.5      -- tiles from the truck's centre
 local DOOR_BANG_MS = 1700   -- one loop of the zombie door-bang animation (about)
 local THUMP_SOUNDS = { "ZombieThumpVehicle", "ZombieThumpVehicleWindow" }
 
--- Knock-off chance (%) for one bang: full when stopped, down to 0 at the
+local MOVING_KMH = 0.5
+local STAND_STILL_FACTOR = 0.5
+local STAND_MOVING_FACTOR = 2
+
+-- Base knock-off chance (%) for one hit: full when stopped, down to 0 at the
 -- ZombieGrabSpeed limit (a zombie can hardly shake someone off a moving truck).
 function R.grabChance(v)
-	local base = tonumber(PP.option("ZombieGrabChanceStopped")) or 30
+	local base = tonumber(PP.option("KnockOffChance")) or 15
 	local limit = tonumber(PP.option("ZombieGrabSpeed")) or 8
 	local speed = v and math.abs(v:getCurrentSpeedKmHour()) or 0
-	if limit <= 0 then return speed < 0.5 and base or 0 end
+	if limit <= 0 then return speed < MOVING_KMH and base or 0 end
 	local scale = 1 - math.min(speed, limit) / limit
 	return base * scale
+end
+
+-- This rider's chance (%) for one hit, with how they ride.
+function R.knockChance(r)
+	local v = r.vehicle
+	local chance = R.grabChance(v)
+	if r.standing then
+		local speed = v and math.abs(v:getCurrentSpeedKmHour()) or 0
+		chance = chance * (speed < MOVING_KMH and STAND_STILL_FACTOR or STAND_MOVING_FACTOR)
+	end
+	return math.min(100, chance)
 end
 
 local function nearestSide(v, x, y)
@@ -326,7 +344,9 @@ local function nearestSide(v, x, y)
 end
 R.nearestSide = nearestSide
 
--- A zombie at (x, y) banged on this rider's truck. Returns true if knocked off.
+-- Something at (x, y) hit this rider's truck (a zombie bang or a player's
+-- melee hit). Returns true if knocked off. (x, y) is not used: the rider
+-- falls off on the side they sit on.
 function R.onTruckBang(r, x, y)
 	if not r or not PP.option("ZombieGrab") then return false end
 	local p, v = r.player, r.vehicle
@@ -335,12 +355,12 @@ function R.onTruckBang(r, x, y)
 	if speed > PP.option("ZombieGrabSpeed") then return false end
 	if not r.loggedBang then
 		r.loggedBang = true
-		PP.log(string.format("truck hit while riding (speed=%.1f, knock-off chance=%.0f%%)",
-			speed, R.grabChance(v)))
+		PP.log(string.format("truck hit while riding (speed=%.1f, standing=%s, knock-off chance=%.1f%%)",
+			speed, tostring(r.standing), R.knockChance(r)))
 	end
-	if ZombRand(100) < R.grabChance(v) then
+	if ZombRand(1000) < R.knockChance(r) * 10 then
 		PP.log("knocked off the bed by a hit on the truck")
-		R.dismount(p, nearestSide(v, x, y), true, true)
+		R.dismount(p, r.side, true, true)
 		return true
 	end
 	return false
@@ -516,11 +536,17 @@ local function update(p)
 	r.lastSpeed = speed
 	if not r.standing or not PP.option("StumbleEnabled") then return end
 
+	-- Bumps and crashes can throw a standing rider off the truck (on their own
+	-- side, landing hurts by speed), not just sit them down: BumpFallOffChance
+	-- % of the stumbles, twice that in a crash.
+	local fallOff = tonumber(PP.option("BumpFallOffChance")) or 20
 	if drop >= PP.option("CrashThreshold") then
-		loseFooting(r, true)
-		if PP.option("ThrownOnCrash") and speed + drop >= 30 then
-			R.dismount(p, ZombRand(2) == 1 and "right" or "left", true)
+		if (PP.option("ThrownOnCrash") and speed + drop >= 30) or ZombRand(100) < fallOff * 2 then
+			PP.log("thrown off the bed in a crash")
+			R.dismount(p, r.side, true, true)
+			return
 		end
+		loseFooting(r, true)
 		return
 	end
 
@@ -531,7 +557,14 @@ local function update(p)
 	local chance = (speed - stumbleSpeed) * 0.3
 	if try(v, "isDoingOffroad") == true then chance = chance * 3 end
 	if chance > 25 then chance = 25 end
-	if ZombRand(100) < chance then loseFooting(r, false) end
+	if ZombRand(100) < chance then
+		if ZombRand(100) < fallOff then
+			PP.log("thrown off the bed by a bump")
+			R.dismount(p, r.side, true, true)
+			return
+		end
+		loseFooting(r, false)
+	end
 end
 
 local reported = {}
