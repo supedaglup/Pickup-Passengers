@@ -41,13 +41,6 @@ local function getState(playerObj)
 	return st
 end
 
-local function haloText(playerObj, key)
-	if HaloTextHelper and HaloTextHelper.addText then
-		local color = HaloTextHelper.getColorRed and HaloTextHelper.getColorRed() or nil
-		pcall(HaloTextHelper.addText, playerObj, PP.text(key), color)
-	end
-end
-
 local function isStanding(playerObj)
 	return PP.try(playerObj, "isAiming") == true
 end
@@ -61,24 +54,21 @@ end
 local function loseFooting(playerObj, st, now, severe)
 	cancelAim(playerObj)
 	st.noAimUntil = now + COOLDOWN_MS
-	haloText(playerObj, "IGUI_PP_LostFooting")
-
-	local stats = PP.try(playerObj, "getStats")
-	if stats then
-		local endurance = PP.try(stats, "getEndurance") or 1
-		PP.try(stats, "setEndurance", math.max(0, endurance - (severe and 0.10 or 0.03)))
-	end
+	PP.sayBad(playerObj, "IGUI_PP_LostFooting")
+	-- Server-side in multiplayer (B42 stats belong to the server)
+	PP.requestEnduranceLoss(playerObj, severe and 0.10 or 0.03)
 end
 
-local function throwOut(playerObj, now)
+local function throwOut(playerObj)
 	local vehicle = playerObj:getVehicle()
 	if not vehicle then return end
-	-- Pick whichever side is free; the action falls back to the tailgate.
+	-- Random side; the action falls back to the tailgate spot if it is blocked.
 	local side = "left"
 	if ZombRand(2) == 1 then side = "right" end
-	haloText(playerObj, "IGUI_PP_ThrownOut")
+	PP.sayBad(playerObj, "IGUI_PP_ThrownOut")
 	ISTimedActionQueue.clear(playerObj)
-	ISTimedActionQueue.add(ISExitTruckBed:new(playerObj, side, true))
+	-- forced = true: a throw ignores the "stopped" and bail-out speed rules
+	ISTimedActionQueue.add(ISExitTruckBed:new(playerObj, side, false, true))
 end
 
 local function onPlayerUpdate(playerObj)
@@ -113,7 +103,7 @@ local function onPlayerUpdate(playerObj)
 	if drop >= crashThreshold then
 		loseFooting(playerObj, st, now, true)
 		if PP.option("ThrownOnCrash") and st.lastSpeed + drop >= 30 then
-			throwOut(playerObj, now)
+			throwOut(playerObj)
 		end
 		return
 	end

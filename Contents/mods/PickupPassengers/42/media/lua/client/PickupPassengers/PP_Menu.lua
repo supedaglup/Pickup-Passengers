@@ -38,16 +38,67 @@ end
 -- Climbing in
 ---------------------------------------------------------------------------
 
--- Uses the vanilla enter flow: path to the seat's outside area (tailgate),
--- then ISEnterVehicle. Vanilla handles walking, blocked spots and MP sync.
+-- Uses the vanilla enter flow: path to the seat's outside position (behind
+-- the tailgate), then ISEnterVehicle. Vanilla handles walking and MP sync.
+-- processEnter is called directly (not onEnter) so that holding Shift does not
+-- send the player to the driver's seat first.
 function PP.onRideInBed(playerObj, vehicle, seat)
+	local radial = getPlayerRadialMenu(playerObj:getPlayerNum())
+	if radial and radial:isReallyVisible() then radial:undisplay() end
 	if not PP.canEnterSeat(playerObj, vehicle, seat) then return end
-	if ISVehicleMenu.onEnter then
-		ISVehicleMenu.onEnter(playerObj, vehicle, seat)
-	else
-		ISTimedActionQueue.add(ISEnterVehicle:new(playerObj, vehicle, seat))
+	if PP.isEnterBlocked(playerObj, vehicle, seat) then
+		PP.sayBad(playerObj, "IGUI_PP_BedBlocked")
+		return
 	end
+	ISVehicleMenu.processEnter(playerObj, vehicle, seat)
 end
+
+-- Vanilla processEnter: when a seat's entry spot is blocked it tries another
+-- seat and then reads that seat's door, which crashes for a doorless bed
+-- seat. Bed seats just report "Tailgate blocked" instead. This also covers
+-- entering from the vanilla seat window (V / "Enter vehicle").
+local orig_processEnter = ISVehicleMenu.processEnter
+function ISVehicleMenu.processEnter(playerObj, vehicle, seat)
+	local ok, blocked = pcall(function()
+		return PP.isBedSeat(vehicle, seat) and PP.isEnterBlocked(playerObj, vehicle, seat)
+	end)
+	if ok and blocked then
+		PP.sayBad(playerObj, "IGUI_PP_BedBlocked")
+		return
+	end
+	return orig_processEnter(playerObj, vehicle, seat)
+end
+
+-- Interact key standing behind the tailgate. Vanilla only enters through a
+-- door (Vehicles.Use.Door), and bed seats have none, so this adds: if no
+-- vehicle part is in reach and you stand on a bed seat's climb-in spot, climb in.
+local function onUseVehicle(character, vehicle)
+	if not character or not vehicle then return end
+	if character:getVehicle() then return end
+	local ok, err = pcall(function()
+		if vehicle:getUseablePart(character) then return end -- vanilla handles it
+		local info = PP.getInfo(vehicle)
+		if not info or not info.hasBed then return end
+		for _, seat in ipairs(info.bedSeats) do
+			local area = vehicle:getPassengerArea(seat)
+			if area and vehicle:isInArea(area, character) and PP.canEnterSeat(character, vehicle, seat) then
+				PP.onRideInBed(character, vehicle, seat)
+				return
+			end
+		end
+	end)
+	if not ok then PP.log("OnUseVehicle hook error: " .. tostring(err)) end
+end
+
+-- Events.OnUseVehicle is created by server/Vehicles/Vehicles.lua, which loads
+-- after client files, so register once the game has started.
+Events.OnGameStart.Add(function()
+	if Events.OnUseVehicle then
+		Events.OnUseVehicle.Add(onUseVehicle)
+	else
+		PP.log("Events.OnUseVehicle not found; interact key will not enter the bed")
+	end
+end)
 
 local function seatLabelKey(info, seat, baseLeft, baseRight, baseNone)
 	local label = info.label[seat]
@@ -102,7 +153,46 @@ end
 
 function PP.onHopOut(playerObj, side, bailOut)
 	if not PP.isRidingInBed(playerObj) then return end
+	local radial = getPlayerRadialMenu(playerObj:getPlayerNum())
+	if radial and radial:isReallyVisible() then radial:undisplay() end
+	local vehicle = playerObj:getVehicle()
+	-- A careful hop-out needs somewhere to land: the chosen side, or else the
+	-- tailgate spot. (A bail-out from a moving truck goes regardless.)
+	if not bailOut and not ISExitTruckBed.sideIsFree(playerObj, vehicle, side)
+			and vehicle:isExitBlocked(playerObj, vehicle:getSeat(playerObj)) then
+		PP.sayBad(playerObj, "IGUI_PP_BedBlocked")
+		return
+	end
+	-- Same preparation call vanilla onExit makes before exiting
+	PP.try(vehicle, "updateHasExtendOffsetForExit", playerObj)
 	ISTimedActionQueue.add(ISExitTruckBed:new(playerObj, side, bailOut))
+end
+
+-- Vanilla Exit (radial "Exit", or the interact key while seated). For a bed
+-- rider whose tailgate spot is blocked, vanilla would try to switch seats and
+-- then read a door that bed seats do not have (an error). Instead, climb out
+-- over whichever side is free.
+local orig_onExit = ISVehicleMenu.onExit
+function ISVehicleMenu.onExit(playerObj, seatFrom)
+	local handled = false
+	local ok, err = pcall(function()
+		local vehicle = playerObj and playerObj:getVehicle()
+		if not vehicle or not PP.isRidingInBed(playerObj) then return end
+		if not vehicle:isStopped() then return end -- vanilla shows "can't exit a moving car"
+		local seat = seatFrom or vehicle:getSeat(playerObj)
+		if not vehicle:isExitBlocked(playerObj, seat) then return end
+		handled = true
+		for _, side in ipairs({ "left", "right" }) do
+			if ISExitTruckBed.sideIsFree(playerObj, vehicle, side) then
+				PP.onHopOut(playerObj, side, false)
+				return
+			end
+		end
+		PP.sayBad(playerObj, "IGUI_PP_BedBlocked")
+	end)
+	if not ok then PP.log("onExit hook error: " .. tostring(err)) end
+	if handled then return end
+	return orig_onExit(playerObj, seatFrom)
 end
 
 function PP.onMoveOtherSide(playerObj)

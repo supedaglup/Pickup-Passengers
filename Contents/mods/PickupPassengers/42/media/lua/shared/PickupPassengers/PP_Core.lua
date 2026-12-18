@@ -12,7 +12,7 @@
 PickupPassengers = PickupPassengers or {}
 local PP = PickupPassengers
 
-PP.VERSION = "0.1.0"
+PP.VERSION = "0.2.0"
 
 -- Naming conventions (see the vehicle script file for the full explanation)
 PP.SEAT_ID_PREFIX   = "TruckBed"      -- passenger id prefix        -> bed seat
@@ -52,7 +52,6 @@ PP.DEFAULTS = {
 	StumbleSpeed            = 25,
 	CrashThreshold          = 12,
 	ThrownOnCrash           = false,
-	StandingNeedsHands      = false,
 }
 
 function PP.option(name)
@@ -159,15 +158,19 @@ function PP.getOtherBedSeat(vehicle, seat)
 	return nil
 end
 
--- Can this character climb into the given bed seat right now?
+-- Is this bed seat free for this character? (The tailgate being blocked is
+-- checked separately, so the menu can still offer the seat and explain.)
 function PP.canEnterSeat(character, vehicle, seat)
 	if not character or not vehicle or seat == nil then return false end
 	if character:getVehicle() then return false end
 	if not vehicle:isSeatInstalled(seat) then return false end
 	if vehicle:isSeatOccupied(seat) then return false end
-	local blocked = try(vehicle, "isEnterBlocked", character, seat)
-	if blocked == true then return false end
 	return true
+end
+
+-- Is the climb-in spot (behind the tailgate) blocked by a wall, car, etc.?
+function PP.isEnterBlocked(character, vehicle, seat)
+	return try(vehicle, "isEnterBlocked", character, seat) == true
 end
 
 -- World position (x, y) of a named area's centre, or nil if the vehicle has
@@ -196,6 +199,7 @@ PP.TEXT = {
 	IGUI_PP_LostFooting            = "Lost footing!",
 	IGUI_PP_ThrownOut              = "Thrown from the truck!",
 	IGUI_PP_BedBlocked             = "Tailgate blocked",
+	IGUI_PP_SideBlocked            = "Side blocked, used the tailgate",
 	IGUI_PP_TooFast                = "Too fast to jump!",
 }
 
@@ -205,6 +209,75 @@ function PP.text(key)
 		if s and s ~= "" then return s end
 	end
 	return PP.TEXT[key] or key
+end
+
+---------------------------------------------------------------------------
+-- Effects on the rider's body (bail-out landings, lost footing)
+---------------------------------------------------------------------------
+-- In B42 multiplayer the server owns health and stats, so a client asks the
+-- server (PP_Server.lua) to apply these; in single player they apply locally.
+PP.COMMAND_MODULE = "PickupPassengers"
+
+local SCRAPE_PARTS = { "Hand_L", "Hand_R", "ForeArm_L", "ForeArm_R", "LowerLeg_L", "LowerLeg_R", "Knee_L", "Knee_R" }
+
+local function removeEndurance(character, amount)
+	if not amount or amount <= 0 then return end
+	local stats = try(character, "getStats")
+	if not stats then return end
+	if CharacterStat and CharacterStat.ENDURANCE and stats.remove then
+		pcall(stats.remove, stats, CharacterStat.ENDURANCE, amount)
+	end
+end
+
+-- Number of scrapes for a landing at this speed (km/h)
+function PP.scrapesForSpeed(speed)
+	if speed < 10 then return 0 end
+	if speed < 25 then return 1 end
+	if speed < 40 then return 2 end
+	return 3
+end
+
+-- Applies scrapes + endurance loss. Runs on the server (MP) or locally (SP).
+-- Values are clamped so a client cannot ask for anything worse than a hard landing.
+function PP.applyEffects(character, scrapes, endurance)
+	if not character then return end
+	scrapes = math.max(0, math.min(3, math.floor(tonumber(scrapes) or 0)))
+	endurance = math.max(0, math.min(0.2, tonumber(endurance) or 0))
+	local bd = try(character, "getBodyDamage")
+	if bd and BodyPartType and scrapes > 0 then
+		for _ = 1, scrapes do
+			local partName = SCRAPE_PARTS[ZombRand(#SCRAPE_PARTS) + 1]
+			local partType = BodyPartType[partName]
+			local part = partType and try(bd, "getBodyPart", partType)
+			if part then pcall(part.setScratched, part, true, true) end
+		end
+	end
+	removeEndurance(character, endurance)
+end
+
+local function requestEffects(character, scrapes, endurance)
+	if isClient and isClient() then
+		sendClientCommand(character, PP.COMMAND_MODULE, "effects", { scrapes = scrapes, endurance = endurance })
+	else
+		PP.applyEffects(character, scrapes, endurance)
+	end
+end
+
+function PP.requestLandingHurt(character, speed)
+	local endurance = 0
+	if speed > 20 then endurance = 0.15 end
+	requestEffects(character, PP.scrapesForSpeed(speed), endurance)
+end
+
+function PP.requestEnduranceLoss(character, amount)
+	requestEffects(character, 0, amount)
+end
+
+-- Red text above the character's head (vanilla HaloTextHelper.addBadText).
+function PP.sayBad(playerObj, key)
+	if playerObj and HaloTextHelper and HaloTextHelper.addBadText then
+		pcall(HaloTextHelper.addBadText, playerObj, PP.text(key))
+	end
 end
 
 PP.log("core loaded v" .. PP.VERSION)

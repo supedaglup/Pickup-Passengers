@@ -1,10 +1,22 @@
 /*
 	Pickup Passengers - truck bed seats
 	=====================================
-	This file does NOT replace any vanilla vehicle file. It re-opens each vanilla
-	pickup definition and adds two extra passenger slots (seat index 2 and 3) that
-	sit in the open truck bed, plus the ground "areas" used to climb in at the
-	tailgate and hop out over either side.
+	This file only DEFINES a template. It does not declare or replace any
+	vehicle. The Lua file PP_Vehicles.lua applies the template to each pickup
+	at load time with the engine's own script loader:
+
+	    getScriptManager():getVehicle("Base.PickUpTruck"):Load("PickUpTruck", "{ template! = PickupPassengers_TruckBed, }")
+
+	which merges these blocks into the live vanilla vehicle (the same method
+	tsarslib and Standardized Vehicle Upgrades use in 42.23).
+
+	What the template adds to a vehicle:
+	  - 2 passengers, TruckBedLeft / TruckBedRight (appended after the cabin
+	    seats, so on a vanilla pickup they are seat 2 and 3)
+	  - 2 hidden seat parts (the engine only lets you sit in a seat that has a
+	    seat part with an item installed)
+	  - 4 ground areas: climb-in spots behind the tailgate and hop-out spots
+	    beside the bed
 
 	Conventions the Lua side relies on (keep them if you add your own trucks):
 	  - passenger ids start with "TruckBed"            -> treated as a bed seat
@@ -14,34 +26,48 @@
 	  - showPassenger = true -> the rider is drawn in the bed instead of hidden
 
 	Coordinates are in vehicle-local units: x = left(+)/right(-),
-	y = up(+)/down(-), z = front(+)/back(-). Tune "position inside" if riders float
-	or clip; tune the areas if the climb-in/hop-out spots look wrong.
+	y = up(+)/down(-), z = front(+)/back(-).
+	"position inside" values are the ones Rideable Truckbed (B41) tuned in game
+	for its rear bed seats on the Chevalier D6 (same model and scale in B42).
 */
 
 module Base
 {
 	template vehicle PickupPassengers_TruckBed
 	{
+		/* ---- Seats: where the rider sits, and where they stand to get in ---- */
 		passenger TruckBedLeft
 		{
 			hasRoof = false,
 			showPassenger = true,
 			position inside
 			{
-				offset = 0.2300 -0.1200 -0.6500,
-				rotate = 0.0000 0.0000 0.0000,
+				offset = 0.1758 -0.1374 -0.7824,
+				rotate = 0.0 0.0 0.0,
 			}
 			position outside
 			{
-				offset = 0.2300 -0.4670 -1.6000,
-				rotate = 0.0000 0.0000 0.0000,
+				offset = 0.2 -0.467 -1.4,
+				rotate = 0.0 0.0 0.0,
 				area = TruckBedSeatLeft,
 			}
-			switchSeat 3
+			/* Same climb animations vanilla uses for every passenger seat
+			   (template PassengerCommon). The enter/exit actions wait for
+			   these animations to finish, so they must exist. */
+			anim enter
 			{
-				anim = SwitchSeat,
-				rate = 1.5,
-				sound = VehicleSwitchSeat,
+				anim = Climb_WindowA,
+				rate = 0.33,
+			}
+			anim idle
+			{
+				anim = Idle,
+				rate = 1.0,
+			}
+			anim exit
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
 			}
 		}
 
@@ -51,161 +77,114 @@ module Base
 			showPassenger = true,
 			position inside
 			{
-				offset = -0.2300 -0.1200 -0.6500,
-				rotate = 0.0000 0.0000 0.0000,
+				offset = -0.1758 -0.1374 -0.7824,
+				rotate = 0.0 0.0 0.0,
 			}
 			position outside
 			{
-				offset = -0.2300 -0.4670 -1.6000,
-				rotate = 0.0000 0.0000 0.0000,
+				offset = -0.2 -0.467 -1.4,
+				rotate = 0.0 0.0 0.0,
 				area = TruckBedSeatRight,
 			}
-			switchSeat 2
+			anim enter
 			{
-				anim = SwitchSeat,
-				rate = 1.5,
-				sound = VehicleSwitchSeat,
+				anim = Climb_WindowA,
+				rate = 0.33,
+			}
+			anim idle
+			{
+				anim = Idle,
+				rate = 1.0,
+			}
+			anim exit
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
 			}
 		}
 
-		/* Where you stand to climb in: behind the tailgate. */
+		/* ---- Seat switching: only between the two bed seats ----
+		   Vanilla names the target passenger (not a number), and adds the
+		   switch entries after both passengers exist, as done here. The cabin
+		   seats keep their own entries, which never point at the bed. */
+		passenger TruckBedLeft
+		{
+			switchSeat TruckBedRight
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+		}
+		passenger TruckBedRight
+		{
+			switchSeat TruckBedLeft
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+		}
+
+		/* ---- Seat parts ----
+		   Every vanilla seat is backed by a part whose container names the
+		   passenger. Without one the engine reports the seat as "removed".
+		   These are hidden from the mechanics screen (category = nodisplay) so
+		   they cannot be pulled out and salvaged. The init hook gives trucks
+		   that already exist in a save their seat item. */
+		part SeatTruckBedLeft
+		{
+			category = nodisplay,
+			area = TruckBedSeatLeft,
+			itemType = Base.NormalCarSeat,
+			container
+			{
+				seat = TruckBedLeft,
+				test = Vehicles.ContainerAccess.Seat,
+			}
+			lua
+			{
+				create = Vehicles.Create.Default,
+				init = PickupPassengers.InitBedSeat,
+			}
+		}
+		part SeatTruckBedRight
+		{
+			category = nodisplay,
+			area = TruckBedSeatRight,
+			itemType = Base.NormalCarSeat,
+			container
+			{
+				seat = TruckBedRight,
+				test = Vehicles.ContainerAccess.Seat,
+			}
+			lua
+			{
+				create = Vehicles.Create.Default,
+				init = PickupPassengers.InitBedSeat,
+			}
+		}
+
+		/* ---- Ground areas ---- */
+		/* Where you stand to climb in: just behind the tailgate. */
 		area TruckBedSeatLeft
 		{
-			xywh = 0.2300 -1.6000 0.4725 0.4725,
+			xywh = 0.2 -1.4 0.4725 0.4725,
 		}
 		area TruckBedSeatRight
 		{
-			xywh = -0.2300 -1.6000 0.4725 0.4725,
+			xywh = -0.2 -1.4 0.4725 0.4725,
 		}
 
-		/* Where you land when hopping out over the side. */
+		/* Where you land when hopping out over the side (level with the seats,
+		   at the same distance from the truck as vanilla door areas). */
 		area TruckBedExitLeft
 		{
-			xywh = 0.9500 -0.6500 0.4725 0.4725,
+			xywh = 0.7 -0.7824 0.4725 0.4725,
 		}
 		area TruckBedExitRight
 		{
-			xywh = -0.9500 -0.6500 0.4725 0.4725,
+			xywh = -0.7 -0.7824 0.4725 0.4725,
 		}
-	}
-
-	/* ---------- Chevalier D6 (PickUpTruck family) ---------- */
-	vehicle PickUpTruck
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpTruck_Camo
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpTruckMccoy
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpTruckJPLandscaping
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpTruckLightsRanger
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpTruckLightsFire
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpTruckLightsFossoil
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpTruckLightsAirport
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpTruckLightsAirportSecurity
-	{
-		template = PickupPassengers_TruckBed,
-	}
-
-	/* ---------- Dash Bulldriver (PickUpVan family) ---------- */
-	vehicle PickUpVan
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVan_Camo
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVanMccoy
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVanBrickingIt
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVanBuilder
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVanCallowayLandscaping
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVanHeltonMetalWorking
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVanKimbleKonstruction
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVanMarchRidgeConstruction
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVanMetalworker
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVanYingsWood
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVanWeldingbyCamille
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVanLightsCarpenter
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVanLightsFire
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVanLightsFossoil
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVanLightsKentuckyLumber
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVanLightsPolice
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVanLightsRanger
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVanLightsStatePolice
-	{
-		template = PickupPassengers_TruckBed,
-	}
-	vehicle PickUpVanLightsLouisvilleCounty
-	{
-		template = PickupPassengers_TruckBed,
 	}
 }

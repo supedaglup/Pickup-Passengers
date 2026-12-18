@@ -2,22 +2,35 @@
 
 This records the decisions behind Pickup Passengers and the reasoning, so they can be revisited once in-game testing starts.
 
+Version 0.2.0 was checked against the real 42.23 game files (vehicle scripts in `media/scripts/generated/vehicles/`, vehicle Lua in `media/lua/client/Vehicles/` and `media/lua/server/Vehicles/`, translation files) and against the B41 *Rideable Truckbed*. Section 10 lists what that check changed.
+
 ## 1. Script overrides instead of file replacement
 
 The Build 41 *Rideable Truckbed* shipped edited copies of the vanilla vehicle files. That breaks every time the game or another mod touches the same vehicle, and its author said the B42 version should "rely more on scripts".
 
-Project Zomboid's script loader merges a re-declared block into the existing one: declaring `vehicle PickUpTruck { ... }` again in `module Base` adds to the vanilla Chevalier D6 instead of replacing it. Vanilla itself uses this merge (a vehicle pulls in `template = PassengerSeat2` and then re-opens `passenger FrontLeft` to set its offsets). So the whole seat feature lives in one script file:
+The mod therefore has two parts:
 
-- a template `PickupPassengers_TruckBed` that defines the two seats and four ground areas,
-- one line per vanilla pickup: `vehicle PickUpTruck { template = PickupPassengers_TruckBed, }`.
+- **A script template**, `PickupPassengers_TruckBed` (in `media/scripts/vehicles/PickupPassengers_Vehicles.txt`). It defines the two bed passengers, their seat parts, and four ground areas. A template is a new name, so declaring it cannot clash with anything.
+- **A small Lua file** (`PP_Vehicles.lua`, shared) that merges the template into each pickup's live vehicle script with the engine's own loader:
 
-Nothing in the vanilla files is copied or replaced, which is what keeps it compatible with other vehicle mods. Load order still matters: a mod that *replaces* a pickup's whole definition after us would drop our seats, which is why the readme says to load Pickup Passengers after vehicle mods.
+  ```lua
+  getScriptManager():getVehicle("Base.PickUpTruck"):Load("PickUpTruck", "{ template! = PickupPassengers_TruckBed, }")
+  ```
 
-All 29 B42 pickup script names were taken from the 42.x vehicle list (`PickUpTruck*` and `PickUpVan*`). Build 41 names that no longer exist in B42 (`PickUpTruckLights`, `PickUpVanLights`) are deliberately not declared, because declaring a vehicle that does not exist would create an empty, broken vehicle entry.
+  `VehicleScript:Load` parses the text *into the existing script*, like a second block of the same vehicle. Passengers, parts and areas are matched by id, so it only adds. This is the method the 42.23 vehicle libraries use (tsarslib's `ATA2TuningTable.lua`, Standardized Vehicle Upgrades' `DoVehicleParam`).
+
+**Why not re-declare `vehicle PickUpTruck { template = ..., }` in a script file (the v0.1 approach)?** Nothing in 42.23 shows that a second `vehicle X` block merges instead of replacing: vanilla never declares a vehicle twice, and no installed B42 mod does it either – the libraries above go through Lua instead. If it replaced, every pickup would lose its model, wheels and parts. The Lua route is proven to merge, so v0.2 uses it.
+
+**When it runs:** once when the file loads and again at `OnInitGlobalModData` (before vehicles in the world are loaded), on client and server alike, so both sides have the same seat list (multiplayer needs that). A truck that already has `TruckBedLeft` is skipped, so running twice changes nothing. The console line `[PickupPassengers] bed seats (world init): N added ...` shows the result.
+
+The `seats` value of each truck is raised to the new passenger count, matching vanilla (where `seats` always equals the number of passengers) and what Rideable Truckbed did.
+
+### Which trucks
+The 29 drivable 42.23 pickups, taken from `media/scripts/generated/vehicles`: 9 Chevalier D6 (`PickUpTruck*`) and 20 Dash Bulldriver (`PickUpVan*`). The `*Smashed*` and `*Burnt*` variants are wrecks (the game offers "remove burnt vehicle" on them) and are left out.
 
 ## 2. Seats, not a fake mechanic
 
-Riders are real passengers in real seats (index 2 and 3). This is what gives us, for free and fully synced:
+Riders are real passengers in real seats. This is what gives us, for free and fully synced:
 
 - entering/exiting/seat switching through the vanilla timed actions and network messages,
 - riders moving with the truck with no custom position code,
@@ -27,8 +40,19 @@ Riders are real passengers in real seats (index 2 and 3). This is what gives us,
 
 `showPassenger = true` makes the rider visible in the bed (vanilla hides occupants of normal seats because the cabin model covers them).
 
+### What a seat needs in B42 (checked in vanilla files)
+- **A passenger block** with `position inside` / `position outside` (the outside block carries `area = ...`, as in the vanilla pickup files).
+- **`anim enter` / `anim idle` / `anim exit`.** Vanilla seats get these from template `PassengerCommon` (`Climb_WindowA` 0.33, `Idle` 1.0, `Climb_WindowB` 0.23). The vanilla enter/exit actions wait for the "animation finished" signal, so a seat without them could hang. The template sets the same values explicitly (not via `PassengerCommon`, which would also set `hasRoof = true`).
+- **A seat part.** Every vanilla seat is a part (`template Seat`, e.g. `part SeatFrontLeft { container { seat = FrontLeft, } }`). `vehicle:isSeatInstalled(seat)` is false without one, and vanilla `processEnter` then refuses with "seat removed". Rideable Truckbed added seat parts too. Ours are `SeatTruckBedLeft/Right`, item `Base.NormalCarSeat`, `category = nodisplay` so they do not show in the mechanics screen and cannot be removed and salvaged.
+- **Trucks already in a save.** New trucks get the seat item from the part's `create` hook (`Vehicles.Create.Default`). A truck that existed before the mod was added never runs `create`, so the parts also have an `init` hook, `PickupPassengers.InitBedSeat`, which creates the item if it is missing. Only the server (or single player) does this; it sends the part to clients with `transmitPartItem`.
+
 ### Seat indexing
-Vanilla pickups define `FrontLeft` (0) and `FrontRight` (1). Our template appends `TruckBedLeft` (2) and `TruckBedRight` (3). The `switchSeat` entries in the template refer to those indices, which is why a modded crew-cab truck with four cabin seats needs its own numbers (see MODDED_TRUCKS.md). The Lua never hard-codes seat numbers; it reads passenger ids / area names from the script at runtime.
+Vanilla pickups have `FrontLeft` (0) and `FrontRight` (1); our seats are appended as 2 and 3. Nothing depends on those numbers: `switchSeat` entries name the target passenger (`switchSeat TruckBedRight`), exactly like vanilla (`switchSeat FrontRight`), and the Lua reads passenger ids / area names at runtime. So the same template also works on a crew cab with 4 or 6 cabin seats.
+
+### Positions
+- **Seat (`position inside`)**: `±0.1758 -0.1374 -0.7824` – Rideable Truckbed's in-game-tuned *rear* bed seats on the Chevalier D6. The B42 D6 uses the same model, scale (1.82) and cabin seat offsets as B41, so these carry over. The Bulldriver's rear axle is at the same z (-0.5879), so one template serves both.
+- **Climb-in spot (`position outside`, areas `TruckBedSeat*`)**: `±0.2`, z `-1.4`, just behind the tailgate (the D6 body ends at z ≈ -1.09, the Bulldriver at ≈ -1.12). Ground height `-0.467` is the vanilla cabin door value.
+- **Side hop-out areas (`TruckBedExit*`)**: x `±0.7`, level with the seats. Vanilla door areas sit at x ±0.67.
 
 ## 3. Standing up and firing
 
@@ -36,7 +60,7 @@ Project Zomboid already supports attacking from a vehicle seat that has **`hasRo
 
 Known engine quirk (42.20+): with some animation mods the standing rider can snap back to seated when firing. The community mod *"[B42.20+] Vehicle Aim Roof Fix"* patches that animation set and is compatible with this mod.
 
-A "slightly modified standing animation" would require shipping a custom animset. That is possible later, but it is deliberately not part of v0.1: the vanilla standing aim pose already reads correctly in the bed and keeps the mod free of animation assets.
+A "slightly modified standing animation" would require shipping a custom animset. That is possible later, but it is deliberately not part of v0.x: the vanilla standing aim pose already reads correctly in the bed and keeps the mod free of animation assets.
 
 ## 4. Bumps and crashes
 
@@ -45,36 +69,74 @@ Goal from the brief: standing should be a *choice with a cost*, not a free upgra
 - **Seated riders are never affected.** Sitting is the safe way to travel.
 - **Bumps:** above the sandbox *stumble speed* (25 km/h default) a standing rider rolls, every half second, a chance of `0.3% × (km/h over the threshold)`, tripled off-road, capped at 25%. At 40 km/h on a road that is ~4.5% per check, so on average one stumble every ~11 s; at 35 km/h off-road about one every 4 s. Below the threshold: never.
 - **Crashes:** the client tracks the truck's speed every frame. A drop of at least the *crash sensitivity* (12 km/h in one frame) is a crash and always knocks a standing rider down. Running over one zombie costs a few km/h and stays under it.
-- **Losing footing** = aiming is cancelled (rider drops back down), aiming is suppressed for 1.5 s, a small endurance hit, and a "Lost footing!" halo. Optional sandbox setting: a crash at ≥30 km/h throws the rider out of the bed with fall scrapes.
+- **Losing footing** = aiming is cancelled (rider drops back down), aiming is suppressed for 1.5 s, a small endurance loss, and a red "Lost footing!" text. Optional sandbox setting: a crash at ≥30 km/h throws the rider out of the bed (a forced exit that ignores the "stopped" and bail-out speed rules).
 
-All of this is per-rider, on the rider's own client, using only their own state. Nothing needs to be sent to the server, which is also why it cannot desync.
+The detection runs on the rider's own client. The endurance loss is applied by the server in multiplayer (B42 stats are server-owned; vanilla 42.23 changes them with `getStats():remove(CharacterStat.ENDURANCE, x)` – the old `getEndurance/setEndurance` no longer exist).
 
 ## 5. Getting in and out
 
-- **In:** at the tailgate only. Both bed seats use an outside position behind the truck (areas `TruckBedSeatLeft/Right`), so the vanilla path-to-seat logic walks the rider there and the vanilla enter action climbs in. This also means the interact key picks a bed seat when you stand behind the truck, same as it picks the nearest door on a car.
-- **Out (stopped):** vanilla Exit = tailgate. Extra radial options hop out over the left or right side (areas `TruckBedExitLeft/Right`). The action calls the engine's `vehicle:exit()` (which handles the seat and the MP message), then moves the rider to the side square if it is free. If it is blocked you simply end up at the tailgate.
-- **Out (moving):** vanilla refuses to exit unless `vehicle:isStopped()`. The bail-out variant of our action skips that check up to the sandbox speed limit (40 km/h default) and adds a stagger plus scrapes scaling with speed (about 1.75 damage at 10 km/h, 9 at 30, capped at 15) and an endurance hit above 20 km/h.
+- **In:** at the tailgate. Both bed seats have their outside position behind the truck (areas `TruckBedSeatLeft/Right`), so the vanilla path-to-seat logic walks the rider there and the vanilla enter action climbs in. The menu calls vanilla `ISVehicleMenu.processEnter` (not `onEnter`, whose Shift-click path would first put the player in the driver's seat).
+- **Interact key:** vanilla only enters through a *door* (`Vehicles.Use.Door`), and bed seats have no door. The mod adds an `OnUseVehicle` handler: if no vehicle part is in reach and you stand on a bed seat's climb-in spot, you climb in. (The event is created in a server-folder Lua file that loads after client files, so the handler is registered at `OnGameStart`.)
+- **Out (stopped):** vanilla Exit = tailgate. Extra radial options hop out over the left or right side (areas `TruckBedExitLeft/Right`).
+- **Out (moving):** vanilla refuses to exit unless `vehicle:isStopped()`. The bail-out variant of our action skips that check up to the sandbox speed limit (40 km/h default).
+
+`ISExitTruckBed` follows vanilla `ISExitVehicle` step by step: same `bExitingVehicle` / `ExitAnimationFinished` variables and the seat's exit animation, then `vehicle:exit()` followed by `vehicle:setCharacterPosition(character, seat, "outside")` and `OnExitVehicle`. The engine handles the multiplayer side of `exit()`. Only then is the player moved from the tailgate spot to the side square, if that square is free (not solid, no other vehicle, no wall/fence between – `isBlockedTo`); otherwise they stay at the tailgate spot. Bail-outs skip the animation (10 ticks).
+
+**Doorless-seat guards.** When a seat's entry or exit spot is blocked, vanilla tries another seat and then reads that seat's door (`doorPart:getDoor()`), which errors for a seat without a door. So:
+- `processEnter` is wrapped: a bed seat with a blocked tailgate shows "Tailgate blocked" instead.
+- `onExit` is wrapped: a bed rider with a blocked tailgate hops out over a free side instead, or gets "Tailgate blocked".
+
+**Bail-out landing:** a stagger (the same variables vanilla's debug stagger sets; a fall above 20 km/h) plus scrapes on hands, forearms, knees or lower legs: none below 10 km/h, 1 up to 25, 2 up to 40, 3 above, and an endurance loss above 20 km/h. Scrapes use `setScratched(true, true)` (no infection). Like endurance, they are applied by the server in multiplayer, through a `sendClientCommand` that `PP_Server.lua` clamps.
 
 ## 6. Seat switching rules
 
 Requirement: bed riders may swap sides, but never move into the cabin, and cabin passengers never move into the bed.
 
 Two layers:
-1. **Script:** `switchSeat` entries exist only between the two bed seats. The cabin seats keep their vanilla entries (which only link cabin seats). The engine's `canSwitchSeat()` therefore refuses bed↔cabin.
-2. **Lua:** `ISSwitchVehicleSeat:isValid()` is wrapped to refuse any switch where one seat is a bed seat and the other is not, in case another mod or UI forces a switch.
+1. **Script:** `switchSeat` entries exist only between the two bed seats. The cabin seats keep their vanilla entries (which only name cabin seats). The engine's `canSwitchSeat()` therefore refuses bed↔cabin.
+2. **Lua:** `ISSwitchVehicleSeat:isValid()` (confirmed in 42.23, with `self.seatTo` / `self.seatFrom`) is wrapped to refuse any switch where one seat is a bed seat and the other is not, in case another mod or UI forces a switch.
 
 ## 7. Zombies
 
-Simplicity and robustness were asked for, so v0.1 uses the vanilla rules unchanged: a seat without a door/window offers no barrier, so a zombie adjacent to the bed can attack a rider, like through an open window. That makes the bed meaningfully more exposed than the cabin without any custom code that could conflict with other vehicle mods. If this turns out too harsh in practice, the least invasive tweak is a sandbox damage multiplier applied in `OnPlayerGetDamage` for bed riders; it is not in yet.
+Simplicity and robustness were asked for, so the vanilla rules apply unchanged: a seat without a door/window offers no barrier, so a zombie adjacent to the bed can attack a rider, like through an open window. That makes the bed meaningfully more exposed than the cabin without custom code that could conflict with other vehicle mods. If this turns out too harsh, the least invasive tweak is a sandbox damage multiplier applied in `OnPlayerGetDamage` for bed riders; it is not in yet.
 
 ## 8. Weight
 
-Not modelled in v0.1. Vanilla B42's vehicle mass handling for passengers needs to be checked in-game before deciding whether bed riders should additionally reduce trunk capacity or affect handling; doing it blind risks desyncing container capacity in multiplayer.
+Not modelled. Vanilla B42's vehicle mass handling for passengers needs to be checked in-game before deciding whether bed riders should additionally reduce trunk capacity or affect handling; doing it blind risks desyncing container capacity in multiplayer.
 
-## 9. Things that must be verified in game (v0.1 unknowns)
+## 9. Things that must still be verified in game
 
-1. Bed seat **positions** (`position inside` offsets) – riders may float or sink.
-2. **Area positions** for the tailgate and the side exits – may need moving in/out.
-3. The `switchSeat` animation name (`SwitchSeat`) matches the vanilla passenger template.
-4. The vanilla functions wrapped (`ISVehicleMenu.FillMenuOutsideVehicle`, `showRadialMenu`, `onEnter`, `getVehicleToInteractWith`) have the expected names/signatures in 42.23. Every hook is wrapped in `pcall`, so a mismatch logs `[PickupPassengers] ... hook error` instead of breaking the menu.
-5. B42 translation files are still read from `Translate/EN/*.txt`; if not, the Lua falls back to built-in English strings.
+The 42.23 files settled the syntax, names and hooks. What only a game session can show:
+
+1. **The template is merged.** Console shows `bed seats (world init): 29 added` (or `0 added, 29 already had them` the second time), and the right-click menu offers the bed. This is the main check of the whole approach.
+2. **Bed seat positions** – riders may float, sink, or sit too far forward/back. Use the debug Vehicle Editor to tune `position inside`.
+3. **Climb-in and side hop-out spots** – may need moving in/out.
+4. **Seat parts:** trucks spawned after the mod was enabled *and* trucks that were already in the save can both be ridden (the second case tests the `init` hook). The mechanics screen shows no new parts.
+5. **Seat switching inside the bed** plays the climb animation and finishes. If it hangs, the `switchSeat` entries were not resolved by the runtime `Load` and need another approach.
+6. **Dash Bulldriver bed.** Unlike the D6 (`TruckBedOpen`, no tailgate part), the Bulldriver has a `TrunkDoor` and a closed `TruckBed` trunk, which suggests a covered bed (camper cap). Rideable Truckbed only patched the D6. Check whether a rider in a Bulldriver is visible and can stand without clipping through a cap; if not, remove the `PickUpVan*` entries from `PP.VANILLA_TRUCKS`.
+7. **Interact key** behind the tailgate enters the bed (depends on the game firing `OnUseVehicle` when no part is in reach). On the Bulldriver the tailgate door may take the key press instead.
+8. **Multiplayer:** the scrapes / endurance loss requested from the server actually show on the rider; a passenger's client sees a sensible vehicle speed (the stumble system reads it).
+
+## 10. Changes from the 42.23 file check (v0.1.0 → v0.2.0)
+
+| v0.1.0 | Found in 42.23 files | v0.2.0 |
+|---|---|---|
+| `vehicle X { template = ... }` re-declarations assumed to merge | No evidence; vanilla and mods never do it, libraries use `VehicleScript:Load` | Template applied from Lua with `Load` |
+| `switchSeat 3` / `switchSeat 2` (numbers) | Vanilla and every installed mod use passenger names | `switchSeat TruckBedRight` / `TruckBedLeft` |
+| Switch anim `SwitchSeat`, sound `VehicleSwitchSeat` | Vanilla uses `Climb_WindowB` 0.23, sound `VehicleChangeSeat` | Vanilla values |
+| No `anim enter/idle/exit` on bed seats | Vanilla enter/exit actions wait for these animations | Added (vanilla values) |
+| No seat parts | `isSeatInstalled` needs a seat part with an item; Rideable Truckbed had them | Hidden seat parts + `init` hook for old trucks |
+| `seats = 2` left as is | Vanilla keeps `seats` = passenger count; Rideable Truckbed raised it | Set to passenger count |
+| Exit action: `exit()` without `setCharacterPosition("outside")`, fixed 25-tick timer | Vanilla calls both and uses the exit animation | Mirrors vanilla |
+| Side-square check rejected any square touching a vehicle (incl. our own truck) | – | Only *another* vehicle blocks; walls checked with `isBlockedTo` |
+| Thrown out on crash went through the bail-out speed limit, so it often did nothing | – | Forced exit |
+| Endurance via `getEndurance/setEndurance` | Gone in 42.23 (`getStats():remove(CharacterStat.ENDURANCE, x)`) | New API, applied by the server in MP |
+| Damage via `AddDamage` | Not used by vanilla Lua; `setScratched` is | Scrapes, applied by the server in MP |
+| Interact key claimed to enter the bed | Vanilla only enters via doors | `OnUseVehicle` handler added |
+| Blocked tailgate | Vanilla fallback errors on doorless seats | Guards in `processEnter` / `onExit` |
+| Translations `ContextMenu_EN.txt` etc. | 42.23 uses `Translate/EN/ContextMenu.json` etc. (JSON) | JSON files |
+| No `common/` folder | Every installed B42 mod has `common/` next to `42/` | Added |
+| Seat offsets were guesses | Rideable Truckbed's tuned rear-seat values | Used those |
+| `FillMenuInsideVehicle` hooked | Does not exist in 42.23 (hook was already optional) | Unchanged (radial menu covers it) |
+
+Confirmed unchanged in 42.23: `ISVehicleMenu.FillMenuOutsideVehicle(player, context, vehicle, test)` (player is a number), `showRadialMenu(playerObj)` (calls `showRadialMenuOutside` itself), `onEnter(playerObj, vehicle, seat)`, `getVehicleToInteractWith(playerObj)`, `ISSwitchVehicleSeat:isValid()` with `self.seatTo`, `vehicle:getAreaCenter(name)` returning a vector, `area = ...` inside `position outside`, and `hasRoof` / `showPassenger` as passenger keys.

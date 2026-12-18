@@ -1,17 +1,21 @@
 --[[
 	Pickup Passengers - hop out over the side of the bed
 	------------------------------------------------------
-	Vanilla "Exit vehicle" uses the seat's outside position (for bed seats that
-	is behind the tailgate) and refuses to run unless the truck is stopped.
+	Vanilla "Exit vehicle" (ISExitVehicle) uses the seat's outside position (for
+	bed seats that is behind the tailgate) and refuses to run unless the truck
+	is stopped.
 
 	This action:
 	  * lets a bed rider leave over the LEFT or RIGHT side instead,
 	  * optionally works while the truck is still moving ("bail out"), with a
 	    stagger and some scrapes that scale with speed,
-	  * falls back to the normal tailgate exit if the side square is blocked.
+	  * falls back to the normal tailgate spot if the side square is blocked.
 
-	It uses the game's own vehicle:exit() so multiplayer sync is handled by the
-	engine exactly as it is for the vanilla exit action.
+	It follows vanilla ISExitVehicle step by step (same animation variables,
+	vehicle:exit() + setCharacterPosition("outside"), OnExitVehicle event), so
+	multiplayer sync is handled by the engine exactly as for the vanilla exit.
+	The only extra step is moving the player from the tailgate spot to the side
+	square, which syncs through normal player movement.
 ]]
 
 require "TimedActions/ISBaseTimedAction"
@@ -20,75 +24,122 @@ local PP = PickupPassengers
 
 ISExitTruckBed = ISBaseTimedAction:derive("ISExitTruckBed")
 
--- side: "left" | "right" | "tail"
--- bailOut: true when the player chose to jump out of a moving truck
-function ISExitTruckBed:new(character, side, bailOut)
+-- side:    "left" | "right" | "tail"
+-- bailOut: the player chose to jump out of a moving truck (sandbox-limited)
+-- forced:  thrown out by a crash (ignores the stopped / speed rules)
+function ISExitTruckBed:new(character, side, bailOut, forced)
 	local o = ISBaseTimedAction.new(self, character)
 	o.vehicle = character:getVehicle()
 	o.side = side or "tail"
 	o.bailOut = bailOut == true
+	o.forced = forced == true
 	o.stopOnWalk = false
 	o.stopOnRun = false
 	o.stopOnAim = false
-	o.maxTime = o.bailOut and 10 or 25
-	if character:isTimedActionInstant() then o.maxTime = 1 end
+	-- Normal hop-out plays the seat's exit (climb) animation and ends when it
+	-- finishes, like vanilla. Bail-outs and throws are near-instant.
+	o.quick = o.bailOut or o.forced
+	o.maxTime = o.quick and 10 or -1
 	return o
+end
+
+local function isStopped(vehicle)
+	local stopped = PP.try(vehicle, "isStopped")
+	if stopped == nil then
+		stopped = math.abs(vehicle:getCurrentSpeedKmHour()) < 0.5
+	end
+	return stopped
 end
 
 function ISExitTruckBed:isValid()
 	local vehicle = self.character:getVehicle()
 	if not vehicle or vehicle ~= self.vehicle then return false end
 	if not PP.isRidingInBed(self.character) then return false end
-
-	local stopped = PP.try(vehicle, "isStopped")
-	if stopped == nil then
-		stopped = math.abs(vehicle:getCurrentSpeedKmHour()) < 0.5
-	end
-	if stopped then return true end
+	if self.forced then return true end
+	if isStopped(vehicle) then return true end
 
 	-- Moving: only allowed as a deliberate bail-out, within the speed limit
 	if not self.bailOut then return false end
 	if not PP.option("AllowBailOutWhileMoving") then return false end
-	local speed = math.abs(vehicle:getCurrentSpeedKmHour())
-	return speed <= PP.option("BailOutMaxSpeed")
+	return math.abs(vehicle:getCurrentSpeedKmHour()) <= PP.option("BailOutMaxSpeed")
 end
 
 function ISExitTruckBed:waitToStart()
 	return false
 end
 
-function ISExitTruckBed:update()
+function ISExitTruckBed:start()
+	local vehicle = self.character:getVehicle()
+	if not vehicle then return end
+	local seat = vehicle:getSeat(self.character)
+	PP.try(self.character, "nullifyAiming")
+	if self.quick then return end
+	if self.action then PP.try(self.action, "setBlockMovementEtc", true) end
+	self.character:SetVariable("bExitingVehicle", "true")
+	PP.try(vehicle, "playPassengerSound", seat, "exit")
 end
 
-function ISExitTruckBed:start()
-	-- Let the engine's exit handling play; a bail-out is near-instant.
+function ISExitTruckBed:update()
+	if self.quick then return end
+	local vehicle = self.character:getVehicle()
+	if not vehicle then return end
+	local seat = vehicle:getSeat(self.character)
+	vehicle:playPassengerAnim(seat, "exit")
+	if self.character:GetVariable("ExitAnimationFinished") == "true" then
+		self.character:ClearVariable("ExitAnimationFinished")
+		self.character:ClearVariable("bExitingVehicle")
+		self:forceComplete()
+	end
 end
 
 function ISExitTruckBed:stop()
+	self.character:ClearVariable("bExitingVehicle")
+	self.character:ClearVariable("ExitAnimationFinished")
+	local vehicle = self.character:getVehicle()
+	if vehicle then
+		local seat = vehicle:getSeat(self.character)
+		if seat and seat >= 0 then vehicle:playPassengerAnim(seat, "idle") end
+		PP.try(vehicle, "updateHasExtendOffsetForExitEnd", self.character)
+	end
 	ISBaseTimedAction.stop(self)
 end
 
 -- Is this square a sane place to put a character down?
-local function squareIsFree(x, y, z)
-	local sq = getCell():getGridSquare(x, y, z)
+local function squareIsFree(fromSq, sq, vehicle)
 	if not sq then return false end
 	if PP.try(sq, "isSolid") == true then return false end
 	if PP.try(sq, "isSolidTrans") == true then return false end
-	-- Another vehicle (or the truck itself) sitting on that square
+	-- A different vehicle parked there (our own truck overlaps its neighbours)
 	local other = PP.try(sq, "getVehicleContainer")
-	if other ~= nil then return false end
+	if other ~= nil and other ~= vehicle then return false end
+	-- A wall / fence between the bed and that square
+	if fromSq and fromSq ~= sq and PP.try(fromSq, "isBlockedTo", sq) == true then return false end
 	return true
 end
 
--- Moves the character from the tailgate to the chosen side, if that square is
--- free. Returns true when moved.
-local function moveToSide(character, vehicle, side)
-	if side ~= "left" and side ~= "right" then return false end
+-- World position of the side hop-out spot, or nil
+local function sideSpot(vehicle, side)
+	if side ~= "left" and side ~= "right" then return nil end
 	local areaName = (side == "left") and PP.EXIT_AREA_LEFT or PP.EXIT_AREA_RIGHT
 	local x, y = PP.getAreaWorldPos(vehicle, areaName)
-	if not x then return false end
+	if not x then return nil end
 	local z = vehicle:getZ()
-	if not squareIsFree(x, y, z) then return false end
+	return x, y, z, getCell():getGridSquare(x, y, z)
+end
+
+-- Can a rider currently in the bed land on this side? (used by the menus)
+function ISExitTruckBed.sideIsFree(character, vehicle, side)
+	local x, y, z, sq = sideSpot(vehicle, side)
+	if not x then return false end
+	return squareIsFree(character:getCurrentSquare(), sq, vehicle)
+end
+
+-- Moves the character from the tailgate spot to the chosen side, if that
+-- square is free. Returns true when moved.
+local function moveToSide(character, vehicle, side, fromSq)
+	local x, y, z, sq = sideSpot(vehicle, side)
+	if not x then return false end
+	if not squareIsFree(fromSq, sq, vehicle) then return false end
 
 	character:setX(x)
 	character:setY(y)
@@ -99,67 +150,46 @@ local function moveToSide(character, vehicle, side)
 	return true
 end
 
-local function applyBailOutConsequences(character, speed)
+-- Landing after a bail-out or a throw: a stagger (local animation) plus
+-- scrapes and lost endurance. Health and stats belong to the server in B42
+-- multiplayer, so those are applied there (see PP_Server.lua).
+local function landHard(character, speed)
 	if speed < 5 then return end
-
-	-- Stagger: the character stumbles on landing
 	PP.try(character, "setBumpType", "stagger")
-	PP.try(character, "setBumpDone", false)
-
-	-- Scrapes/bruises that scale with speed. Kept modest on purpose: bailing
-	-- out of a moving truck should hurt a little, not end the run.
-	local damage = (speed - 5) * 0.35      -- 10 km/h -> ~1.75, 30 km/h -> ~8.75
-	if damage > 15 then damage = 15 end
-	local bd = PP.try(character, "getBodyDamage")
-	if bd and damage > 0 then
-		local applied = false
-		if BodyPartType and BodyPartType.Torso_Upper then
-			local part = PP.try(bd, "getBodyPart", BodyPartType.Torso_Upper)
-			if part then
-				PP.try(part, "AddDamage", damage)
-				applied = true
-			end
-		end
-		if not applied then
-			PP.try(bd, "ReduceGeneralHealth", damage)
-		end
-	end
-
-	-- Harder landings also knock the wind out
-	if speed > 20 then
-		local stats = PP.try(character, "getStats")
-		if stats then
-			local endurance = PP.try(stats, "getEndurance") or 1
-			PP.try(stats, "setEndurance", math.max(0, endurance - 0.15))
-		end
-	end
+	PP.try(character, "setVariable", "BumpDone", false)
+	PP.try(character, "setVariable", "BumpFall", speed >= 20)
+	PP.try(character, "setVariable", "BumpFallType", "pushedFront")
+	PP.requestLandingHurt(character, speed)
 end
 
 function ISExitTruckBed:perform()
 	local character = self.character
-	local vehicle = self.vehicle
+	local vehicle = character:getVehicle()
 
-	if character:getVehicle() == vehicle then
+	if vehicle and vehicle == self.vehicle then
+		local seat = vehicle:getSeat(character)
 		local speed = math.abs(vehicle:getCurrentSpeedKmHour())
+		local fromSq = character:getCurrentSquare()
 
-		-- Stop aiming first so the character is not left in the standing pose
+		character:ClearVariable("bExitingVehicle")
+		character:ClearVariable("ExitAnimationFinished")
 		PP.try(character, "nullifyAiming")
 
-		-- Engine handles: clearing the seat, placing us at the outside position,
-		-- and (in multiplayer) telling the server/other clients.
+		-- Exactly what vanilla ISExitVehicle:perform does
 		vehicle:exit(character)
-		PP.try(character, "PlayAnim", "Idle")
-		PP.try(vehicle, "updateHasExtendOffsetForExitEnd", character)
+		vehicle:setCharacterPosition(character, seat, "outside")
+		character:PlayAnim("Idle")
 
-		moveToSide(character, vehicle, self.side)
-
-		if self.bailOut then
-			applyBailOutConsequences(character, speed)
+		local moved = moveToSide(character, vehicle, self.side, fromSq)
+		if not moved and self.side ~= "tail" and not self.quick then
+			PP.sayBad(character, "IGUI_PP_SideBlocked")
 		end
 
-		-- Same event vanilla fires, so other mods (claims, HUDs...) stay in sync
-		if triggerEvent then
-			pcall(triggerEvent, "OnExitVehicle", character)
+		triggerEvent("OnExitVehicle", character)
+		PP.try(vehicle, "updateHasExtendOffsetForExitEnd", character)
+
+		if self.quick then
+			landHard(character, speed)
 		end
 	end
 
