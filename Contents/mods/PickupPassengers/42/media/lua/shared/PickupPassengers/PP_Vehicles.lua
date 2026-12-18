@@ -84,6 +84,25 @@ local function scriptHasPassenger(script, id)
 	return false
 end
 
+local function itemExists(fullType)
+	local manager = getManager()
+	return manager ~= nil and PP.try(manager, "FindItem", fullType) ~= nil
+end
+
+-- Full item name of the car seat matching this vehicle's mechanic type.
+-- Vanilla has NormalCarSeat1/2/3 (mechanic types 1-3); pickups are type 2.
+function PP.seatItemFor(script)
+	local mechanicType = PP.try(script, "getMechanicType")
+	local candidates = {}
+	if mechanicType then table.insert(candidates, "Base.NormalCarSeat" .. tostring(mechanicType)) end
+	table.insert(candidates, "Base.NormalCarSeat2")
+	table.insert(candidates, "Base.NormalCarSeat1")
+	for _, name in ipairs(candidates) do
+		if itemExists(name) then return name end
+	end
+	return "Base.NormalCarSeat2"
+end
+
 -- Adds the bed seats to one vehicle script. Returns "added", "present" or "missing".
 local function applyTo(fullName, templateName)
 	local manager = getManager()
@@ -95,6 +114,11 @@ local function applyTo(fullName, templateName)
 	local shortName = string.match(fullName, "%.([^%.]+)$") or fullName
 	local ok, err = pcall(function()
 		script:Load(shortName, "{ template! = " .. templateName .. ", }")
+		-- Seat item for the hidden seat parts, e.g. Base.NormalCarSeat2 for a
+		-- mechanic type 2 truck (see the comment in the script template).
+		local seatItem = PP.seatItemFor(script)
+		script:Load(shortName, "{ part SeatTruckBedLeft { itemType = " .. seatItem .. ", }"
+			.. " part SeatTruckBedRight { itemType = " .. seatItem .. ", } }")
 		-- Keep the "seats" value equal to the number of passengers, as it is
 		-- in every vanilla vehicle (Rideable Truckbed did the same).
 		local count = script:getPassengerCount()
@@ -141,24 +165,41 @@ function PP.addTruck(fullName, templateName)
 end
 
 ---------------------------------------------------------------------------
--- Seat part hook (named in the vehicle script: init = PickupPassengers.InitBedSeat)
+-- Seat part hooks (named in the vehicle script:
+--   create = PickupPassengers.CreateBedSeat, init = PickupPassengers.InitBedSeat)
 ---------------------------------------------------------------------------
 -- New trucks get their seat item from "create". Trucks that were already in a
 -- save before the mod was added never run "create", so the init hook (run when
 -- a vehicle is loaded) gives them the item. Only the server / single player
 -- creates items; a multiplayer client receives them from the server.
-function PP.InitBedSeat(vehicle, part)
+local function ensureSeatItem(vehicle, part)
 	if not vehicle or not part then return end
 	if isClient and isClient() then return end
 	if part:getInventoryItem() then return end
-	local ok, err = pcall(function()
-		VehicleUtils.createPartInventoryItem(part)
+
+	-- First the vanilla way (random condition, like every other seat)
+	pcall(VehicleUtils.createPartInventoryItem, part)
+
+	-- Fallback: create the right seat item directly
+	if not part:getInventoryItem() then
+		local ok, err = pcall(function()
+			local item = instanceItem(PP.seatItemFor(vehicle:getScript()))
+			if item then part:setInventoryItem(item) end
+		end)
+		if not ok then PP.log("seat item error: " .. tostring(err)) end
+	end
+
+	if part:getInventoryItem() then
 		if isServer and isServer() then
-			vehicle:transmitPartItem(part)
+			pcall(vehicle.transmitPartItem, vehicle, part)
 		end
-	end)
-	if not ok then PP.log("InitBedSeat error: " .. tostring(err)) end
+	else
+		PP.log("could not give a seat item to " .. tostring(part:getId()))
+	end
 end
+
+function PP.CreateBedSeat(vehicle, part) ensureSeatItem(vehicle, part) end
+function PP.InitBedSeat(vehicle, part) ensureSeatItem(vehicle, part) end
 
 ---------------------------------------------------------------------------
 -- When to apply

@@ -130,13 +130,16 @@ module Base
 		   Every vanilla seat is backed by a part whose container names the
 		   passenger. Without one the engine reports the seat as "removed".
 		   These are hidden from the mechanics screen (category = nodisplay) so
-		   they cannot be pulled out and salvaged. The init hook gives trucks
-		   that already exist in a save their seat item. */
+		   they cannot be pulled out and salvaged.
+		   No itemType here on purpose: vanilla writes "Base.NormalCarSeat" and
+		   the game adds the truck's mechanic type (NormalCarSeat2) only while it
+		   first loads the scripts. These parts are added later, so PP_Vehicles.lua
+		   sets the full item name per truck. The create hook gives new trucks
+		   their seat item, the init hook gives it to trucks already in a save. */
 		part SeatTruckBedLeft
 		{
 			category = nodisplay,
 			area = TruckBedSeatLeft,
-			itemType = Base.NormalCarSeat,
 			container
 			{
 				seat = TruckBedLeft,
@@ -144,7 +147,7 @@ module Base
 			}
 			lua
 			{
-				create = Vehicles.Create.Default,
+				create = PickupPassengers.CreateBedSeat,
 				init = PickupPassengers.InitBedSeat,
 			}
 		}
@@ -152,7 +155,6 @@ module Base
 		{
 			category = nodisplay,
 			area = TruckBedSeatRight,
-			itemType = Base.NormalCarSeat,
 			container
 			{
 				seat = TruckBedRight,
@@ -160,7 +162,7 @@ module Base
 			}
 			lua
 			{
-				create = Vehicles.Create.Default,
+				create = PickupPassengers.CreateBedSeat,
 				init = PickupPassengers.InitBedSeat,
 			}
 		}
