@@ -22,13 +22,13 @@ local try = PP.try
 -- Heights are in floor levels above the truck. Measured in game (42.23,
 -- Chevalier pickup): the bed seat spot is 0.050 above the truck. Riders held
 -- at 0.060 (sitting) and 0.035 (standing) were about half a metre too low,
--- sunk into the bed. One level is about 2.45 m, so +0.18 is about +0.45 m.
+-- sunk into the bed. Tuned in game with Raise/Lower: 0.28 looks right for
+-- both sitting on the wall and standing on the bed floor.
 local TUNE = {
-	sitHeight   = 0.24, -- sitting on the wall
-	standHeight = 0.22, -- standing in the bed
+	sitHeight   = 0.28, -- sitting on the wall
+	standHeight = 0.28, -- standing in the bed
 	minAbove    = 0.010, -- never lower than this above the truck
 	standInset  = 0.55,  -- standing spot: this fraction of the way to the wall
-	step        = 0.02,  -- [Tuning] menu step
 }
 PP.rideTune = TUNE
 
@@ -149,12 +149,30 @@ local function hold(r)
 	return true
 end
 
+-- Standing in the bed: no shoving or stomping (a zombie on the ground is out
+-- of reach from up here), and with a gun in hand you stay aimed, so a click
+-- always fires. Same calls the game uses in its tutorial and for fishing.
+local function holdingGun(p)
+	local w = p:getPrimaryHandItem()
+	return w ~= nil and instanceof(w, "HandWeapon") and w:isRanged()
+end
+
+local function setShove(p, allowed)
+	try(p, "setAuthorizeShoveStomp", allowed)
+end
+
 function R.setStanding(p, standing)
 	local r = R.get(p)
 	if not r then return end
 	r.standing = standing and true or false
 	setSitVars(p, not r.standing)
 	try(p, "setIgnoreMovement", not r.standing)
+	setShove(p, not r.standing)
+	if not r.standing then
+		-- lower the gun, and do not stand straight back up from the aim
+		try(p, "setIsAiming", false)
+		r.noStandUntil = math.max(r.noStandUntil or 0, getTimestampMs() + 800)
+	end
 	hold(r)
 end
 
@@ -196,6 +214,7 @@ function R.dismount(p, side, forced)
 	R.riders[p:getPlayerNum()] = nil
 	setSitVars(p, false)
 	try(p, "setIgnoreMovement", false)
+	try(p, "setAuthorizeShoveStomp", true)
 
 	if not v or not v:getScript() then return end
 	-- Land on the chosen side, else the other side, else behind the tailgate.
@@ -235,16 +254,6 @@ function R.dismount(p, side, forced)
 	end
 end
 
-function R.tune(p, key, delta)
-	TUNE[key] = math.floor((TUNE[key] + delta) * 1000 + 0.5) / 1000
-	PP.log("tuning: " .. key .. " = " .. tostring(TUNE[key]))
-	if HaloTextHelper and HaloTextHelper.addText then
-		pcall(HaloTextHelper.addText, p, key .. " = " .. tostring(TUNE[key]))
-	end
-	local r = R.get(p)
-	if r then hold(r) end
-end
-
 function R.moveOtherSide(p)
 	local r = R.get(p)
 	if not r then return end
@@ -280,6 +289,7 @@ local function update(p)
 		R.riders[p:getPlayerNum()] = nil
 		setSitVars(p, false)
 		try(p, "setIgnoreMovement", false)
+		try(p, "setAuthorizeShoveStomp", true)
 		return
 	end
 
@@ -290,6 +300,10 @@ local function update(p)
 	end
 
 	if not hold(r) then R.dismount(p, r.side, true) return end
+	if r.standing then
+		setShove(p, false)
+		if holdingGun(p) and not p:isAiming() then try(p, "setIsAiming", true) end
+	end
 
 	local speed = math.abs(v:getCurrentSpeedKmHour())
 	local drop = r.lastSpeed - speed
@@ -363,20 +377,18 @@ local function onFillMenu(playerNum, context, worldobjects, test)
 	local rightKey = moving and "ContextMenu_PP_JumpOutRight" or "ContextMenu_PP_HopOutRight"
 	context:addOption(PP.text(leftKey), p, R.dismount, "left", false)
 	context:addOption(PP.text(rightKey), p, R.dismount, "right", false)
-	-- Temporary: find the right height in game, then it gets built in.
-	local key = r.standing and "standHeight" or "sitHeight"
-	context:addOption(string.format("[Tuning] Raise (now %.2f)", TUNE[key]), p, R.tune, key, TUNE.step)
-	context:addOption(string.format("[Tuning] Lower (now %.2f)", TUNE[key]), p, R.tune, key, -TUNE.step)
 end
 Events.OnFillWorldObjectContextMenu.Add(onFillMenu)
 
--- Safety net: the interact key (E by default) hops you off over your side.
+-- Safety net that never needs the right-click menu: the interact key (E by
+-- default) sits you down when standing, and hops you off when sitting.
 Events.OnKeyPressed.Add(function(key)
 	local p = getPlayer()
 	local r = R.get(p)
 	if not r then return end
 	if getTimestampMs() - r.mountedAt < 1000 then return end -- same press that climbed on
-	if key == getCore():getKey("Interact") then R.dismount(p, r.side, false) end
+	if key ~= getCore():getKey("Interact") then return end
+	if r.standing then R.setStanding(p, false) else R.dismount(p, r.side, false) end
 end)
 
 ---------------------------------------------------------------------------

@@ -183,3 +183,13 @@ Still to verify:
 3. **Zombies.** The rider is only a little above the ground, so zombies beside the truck can probably reach them.
 
 Fallback if (1) or (2) turn out bad: a speed switch. Above a sandbox speed the rider becomes a real, synced vehicle passenger (forward-facing, can't fire). Below it they are back on the wall. No animation trick can do this instead, because the game blocks passenger firing in its own code, not in the animation.
+
+### 11c. Third v0.4.0 test (single player)
+
+- **Height:** the user tuned it in game to 0.28 levels above the truck for both sitting and standing. The tuning options are removed.
+- **Shoving:** clicking at a zombie while standing did a shove like on the ground, which can't reach from the bed. While standing, the mod now:
+  - turns shoving and stomping off (`setAuthorizeShoveStomp(false)`, as the game's tutorial does);
+  - keeps the rider aimed while a gun is in hand (`setIsAiming(true)` each update, as the game's fishing does), so a click always fires.
+  Both are undone when sitting or getting off.
+- **Interact key (E):** sits you down when standing, and hops you off when sitting. This works even if the right-click menu can't open while aiming.
+- **Zombies:** they could not attack or grab the rider sitting on the wall. Not decided yet whether that is wanted.
