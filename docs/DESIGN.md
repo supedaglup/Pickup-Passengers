@@ -330,7 +330,7 @@ What the mod does (`R.zombieContact`, PP_BedRide.lua):
 
 Removed: the direct scratch / cut / bite (`PP.applyZombieHit`, the `zombieHit` server command, the `ZombieAttack` sandbox option), the swing detector and the timer. The other zombie options keep their keys, with new texts.
 
-Known gap: with nobody inside the truck, zombies have no reason to attack it, so they crowd around and riders are safe. Whether that is wanted is up to the user.
+Known gap in 0.5.1: with nobody inside the truck, zombies had no reason to attack it. Fixed in 0.5.2 (13c); the re-targeting to the cab occupants was removed there.
 
 ### 13b. The Dash Bulldriver is a capped bed
 In 42.23 the Bulldriver (`PickUpVan*`, all 20 drivable variants) has its cap in the model (`Vehicles_PickUpVan`, texture `vehicle_pickupshell`). Its cargo part is a closed `TruckBed` (capacity 130) behind a `TrunkDoor` hatch. The Chevalier D6 has an open `TruckBedOpen`. Checked on every `template vehicle PickUp*` in the game's scripts.
@@ -338,3 +338,19 @@ In 42.23 the Bulldriver (`PickUpVan*`, all 20 drivable variants) has its cap in 
 - The Bulldrivers now use the new template `PickupPassengers_CappedBed` instead of `PickupPassengers_TruckBed`. It keeps the same passenger ids (`TruckBedLeft` / `TruckBedRight`) and seat parts. The passengers have `hasRoof = true`, `door = TrunkDoor`, `area = TruckBed`. They sit facing forward at ±0.1758 / -0.1374 / -0.7824 (the Bulldriver's cab seat x and height; the B41 bed values). There are open / close door animations like the van cargo seats.
 - Vanilla never uses a trunk hatch as a passenger door. This is untested, like the van `DoorRear` seats.
 - The vanilla Exit hook no longer offers "hop out over the side" on a covered bed.
+
+### 13c. v0.5.2: zombies bang on the bed, even with an empty cab
+The user decided: zombies attack the truck whenever someone rides on the bed, cab occupied or not, and they do it at the rear, close to where the riders sit.
+
+Vanilla can't do this: the attack-vehicle state needs a target inside the vehicle. So the mod drives the zombies itself (PP_ZombieBang.lua), with the method the Bandits mod (workshop 3268487204, 42.20–42.22) uses to make zombies act:
+- **Animation.** `zombie:setBumpType("PP_TruckBang")` puts the zombie in its `bumped` state. That state is reachable from idle, pathfind, lunge, attack, face-target and attackvehicle (vanilla `actiongroups/zombie/*/to_bumped.xml`). The new node `AnimSets/zombie/bumped/PP_TruckBang.xml` matches that BumpType and plays vanilla `Zombie_DoorBang` once (speed 0.8, like vanilla's thump). At the end it sets `PP_TruckBangHit=true` (the bang lands, like vanilla's ThumpFrame at End) and `BumpAnimFinished=true` (vanilla's way out of `bumped`; the zombie then goes back to chasing).
+- **Spots.** For every truck with an open-bed rider there are 4 spots: the side hop-out areas `TruckBedExitLeft/Right` (beside the bed, level with the riders) and the tailgate areas `TruckBedSeatLeft/Right`. Each scan (300 ms), zombies within 6 tiles that are after a rider (or have no target and are within 2.5 tiles) get the nearest free spot, nearest zombie first. Spots on a side where someone sits cost 1.5 tiles less. Zombies with no free spot are left to vanilla.
+- **Walking.** `zombie:pathToLocationF(spot)` every second until it is within 0.45 tiles of its spot, or within 1.2 of it and 1.3 of the rider. Its own chase usually brings it to the rider's wall anyway.
+- **Banging.** At the spot: `faceLocationF(rider)`, then one bang after another with a 0.2 s gap. If the marker variable is never seen but the animation ends, the bang is counted at the end. If the BumpType never clears (animation didn't play), nothing is counted after 4 s. Each case is logged once.
+- **A bang** is reported with `truckBang` (client → server → all clients; locally in single player). Every game plays `ZombieThumpVehicle` on the truck and lets its own bed riders on that truck roll `R.onTruckBang` (the 30 % speed-scaled chance, then the knock-off on the zombie's side).
+- **Multiplayer.** Only the game that runs a zombie drives it: `isRemoteZombie() == false`, or if that's missing the nearest online player (the Bandits rule). Other players' bed riders are known from the `riderLoad` messages (PP_Load.lua; `getVehicleById`), so the driver's game can drive zombies for a rider on another client.
+- Above `ZombieGrabSpeed` the zombies are let go (their BumpType is cleared).
+
+Vanilla attacks on the truck (zombies after someone in the cab) still count through their sound, as in 13a. The mod's own bangs are skipped there (BumpType check), so nothing is counted twice.
+
+All of this is untested in game.

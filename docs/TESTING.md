@@ -1,4 +1,4 @@
-# In-game test checklist (v0.5.1)
+# In-game test checklist (v0.5.2)
 
 Test in single player first, then on the dedicated server with two players. Make sure the game is **not paused** when you right-click; the game opens no right-click menus while paused.
 
@@ -40,14 +40,14 @@ After a test, open `C:\Users\<you>\Zomboid\console.txt` and search for `PickupPa
 - [ ] **Jump out!** at about 20 km/h: stagger, a couple of scrapes.
 - [ ] **Jump out!** at 70+ km/h: fall, many scrapes and cuts, often a fracture (health panel).
 
-## F. Zombies (Chevalier D6, someone in the cab)
-You need someone sitting inside the truck: a second player in the cab (on the server, or split-screen with a controller). Zombies only attack a car that has someone inside it.
-- [ ] Truck stopped, you on the bed, zombies come: they never scratch or bite you up on the bed. They go to the truck and bang on it.
+## F. Zombies (Chevalier D6)
+- [ ] Truck stopped, you on the bed, nobody in the cab. Zombies come: they never scratch or bite you up on the bed. They walk up to the bed beside you (or behind the tailgate) and bang on the truck with the door-bang animation; you hear the truck thump.
 - [ ] Roughly 1 bang in 3 knocks you off: you land **on your back** beside the truck, on the side of the zombie that banged. Down there they attack you as usual.
+- [ ] After you're knocked off, the zombies stop banging and come for you.
 - [ ] Rolling slowly (about 5 km/h): knock-offs are clearly rarer.
-- [ ] Driving faster than 8 km/h: no knock-offs.
-- [ ] `console.txt` shows `zombie banged on the truck (sound seen=true, ...)`. If it says `sound seen=false` or `bang sound can't be seen`, tell me: the bangs are then counted from the zombie's attack instead.
-- [ ] Nobody in the cab: zombies crowd the truck, nothing knocks you off.
+- [ ] Driving faster than 8 km/h: zombies are left alone, no knock-offs.
+- [ ] With someone in the cab too: zombies after them bang on the cab the vanilla way, and those bangs can knock you off as well.
+- [ ] `console.txt` shows `zombie heading for the truck bed`, `started banging`, `bang animation landed (marker seen)` and `zombie banged on the truck`. Tell me if it says `did not play` or `ended without its marker`.
 
 ## F2. Rear window
 - [ ] On the bed, right-click or V: **Smash rear window** breaks it (bare hands: glass cut, as usual).
@@ -86,6 +86,7 @@ You need someone sitting inside the truck: a second player in the cab (on the se
 - [ ] B hops out; both players agree where B is.
 - [ ] B jumps out while moving: B's health panel shows the scratches.
 - [ ] B disconnects while riding and reconnects: B ends up on the ground next to the truck, unhurt.
+- [ ] B on the bed, A in the cab, truck stopped near zombies: B sees them bang on the truck and gets knocked off now and then; A sees the same.
 - [ ] B rides on the bed carrying a lot; A opens the bed container: its weight includes B. Same with B in a van cargo seat.
 
 ## Reporting back

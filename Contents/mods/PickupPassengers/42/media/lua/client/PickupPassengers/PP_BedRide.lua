@@ -12,7 +12,7 @@
 	            sit back down. Standing in a moving truck can cost your footing.
 	  Leaving:  hop out over the left or right side (or jump out while moving).
 	  Zombies:  riders are never attacked up on the bed. When zombies bang on
-	            the stopped or slow truck (vanilla attacks on someone inside),
+	            the stopped or slow truck (they walk up to the bed and bang on it),
 	            each bang can knock riders off, onto the ground beside it.
 
 	Heights and spots are tuned in TUNE below.
@@ -286,23 +286,20 @@ local function loseFooting(r, severe)
 	PP.requestEnduranceLoss(p, severe and 0.10 or 0.03)
 end
 
--- Zombies (v0.5.1): bed riders are never attacked directly any more (no
--- timer, no scratches or bites from up on the bed). Instead the mod follows
--- vanilla's attacks on the truck itself:
---   - A vanilla zombie that is after someone sitting INSIDE a vehicle stands
---     at it and bangs on it (its "attackvehicle" state). Each bang plays
---     ZombieThumpVehicle (or ZombieThumpVehicleWindow).
---   - Every bang on this truck while it is stopped or slow can knock each bed
---     rider off: ZombieGrabChanceStopped % when stopped, falling steadily to
---     0 % at ZombieGrabSpeed (R.grabChance). The rider lands on their back on
---     the side of the zombie that banged, where zombies attack them like any
---     player on the ground.
---   - A zombie at the truck that is after a bed rider (whom it can't reach
---     up there) is turned to someone sitting inside the truck, if there is
---     anyone, so it bangs on the truck instead of standing there.
---   - The bangs are seen by their sound (on the zombie or the truck). If the
---     sound can never be seen but a zombie is in the attack state, one bang
---     per DOOR_BANG_MS stands in, and the log says so.
+-- Zombies (v0.5.2): bed riders are never attacked directly (no timer, no
+-- scratches or bites up on the bed). Zombies attack the TRUCK, and each bang
+-- on it can knock bed riders off:
+--   - Zombies after a bed rider walk to the bed next to them and bang on the
+--     truck with the vanilla door-bang animation, even with nobody in the
+--     cab. That is PP_ZombieBang.lua; it calls R.onTruckBang for each bang.
+--   - Vanilla zombies after someone sitting INSIDE the truck bang on it too
+--     (their "attackvehicle" state, sound ZombieThumpVehicle). Those bangs
+--     are seen by their sound here (R.zombieContact).
+--   - Each bang on a stopped or slow truck: ZombieGrabChanceStopped % per
+--     rider when stopped, falling steadily to 0 % at ZombieGrabSpeed
+--     (R.grabChance). A rider knocked off lands on their back on the side of
+--     the zombie that banged, where zombies attack them like anyone on the
+--     ground.
 local SCAN_MS = 250
 local SCAN_RANGE = 3.5      -- tiles from the truck's centre
 local DOOR_BANG_MS = 1700   -- one loop of the zombie door-bang animation (about)
@@ -327,16 +324,33 @@ local function nearestSide(v, x, y)
 	local dr = (rx - x) ^ 2 + (ry - y) ^ 2
 	return dl <= dr and "left" or "right"
 end
+R.nearestSide = nearestSide
 
-local function isPlaying(emitter, name)
-	return emitter ~= nil and try(emitter, "isPlaying", name) == true
+-- A zombie at (x, y) banged on this rider's truck. Returns true if knocked off.
+function R.onTruckBang(r, x, y)
+	if not r or not PP.option("ZombieGrab") then return false end
+	local p, v = r.player, r.vehicle
+	if not v or getTimestampMs() - r.mountedAt < 1500 then return false end
+	local speed = math.abs(v:getCurrentSpeedKmHour())
+	if speed > PP.option("ZombieGrabSpeed") then return false end
+	if not r.loggedBang then
+		r.loggedBang = true
+		PP.log(string.format("zombie banged on the truck (speed=%.1f, knock-off chance=%.0f%%)",
+			speed, R.grabChance(v)))
+	end
+	if ZombRand(100) < R.grabChance(v) then
+		PP.log("knocked off the bed by a zombie banging on the truck")
+		R.dismount(p, nearestSide(v, x, y), true, true)
+		return true
+	end
+	return false
 end
 
 local function playingThump(obj)
 	local emitter = try(obj, "getEmitter")
 	if not emitter then return false end
 	for _, name in ipairs(THUMP_SOUNDS) do
-		if isPlaying(emitter, name) then return true end
+		if try(emitter, "isPlaying", name) == true then return true end
 	end
 	return false
 end
@@ -354,24 +368,16 @@ local function attackVehicleState()
 	return attackState or nil
 end
 
--- Is this zombie in the middle of attacking a vehicle?
+-- Is this zombie in vanilla's attack-a-vehicle state?
 local function inAttackState(z)
 	local st = attackVehicleState()
 	if st and try(z, "isCurrentState", st) == true then return true end
 	return try(z, "getVariableBoolean", "bAttackVehicle") == true
 end
 
--- Someone sitting inside the truck, nearest to (x, y), or nil.
-local function occupantNear(v, x, y)
-	local best, bestD = nil, nil
-	for seat = 0, (v:getMaxPassengers() or 0) - 1 do
-		local c = try(v, "getCharacter", seat)
-		if c and not c:isDead() then
-			local d = (c:getX() - x) ^ 2 + (c:getY() - y) ^ 2
-			if not bestD or d < bestD then best, bestD = c, d end
-		end
-	end
-	return best
+-- One of the mod's own bangs (PP_ZombieBang.lua): not counted here.
+local function modBang(z)
+	return try(z, "getBumpType") == "PP_TruckBang"
 end
 
 local function zombiesAt(v)
@@ -398,28 +404,13 @@ local function zombiesAt(v)
 	return found
 end
 
--- Zombies after a bed rider go for the truck's occupants instead.
-local function redirect(v, zombies)
-	for _, z in ipairs(zombies) do
-		local target = try(z, "getTarget")
-		if target and instanceof(target, "IsoPlayer") and target:isLocalPlayer() and not target:getVehicle() then
-			local tr = R.riders[target:getPlayerNum()]
-			if tr and tr.vehicle == v then
-				local occ = occupantNear(v, z:getX(), z:getY())
-				if occ then try(z, "setTarget", occ) end
-			end
-		end
-	end
-end
-
--- Bangs on the truck since the last call: { zombie, ... }
-local function newBangs(r, v, now)
+-- Vanilla bangs (zombies after someone inside the truck) since the last call.
+local function vanillaBangs(r, v, now)
 	local bangs = {}
-	-- Sound on each zombie
 	r.thumping = r.thumping or {}
 	local still = {}
 	for _, z in ipairs(r.zombies) do
-		if playingThump(z) then
+		if not modBang(z) and playingThump(z) then
 			if not r.thumping[z] then
 				table.insert(bangs, z)
 				r.seenThump = true
@@ -428,22 +419,6 @@ local function newBangs(r, v, now)
 		end
 	end
 	r.thumping = still
-	-- Sound on the truck: count it for the nearest attacking zombie
-	local truckThump = playingThump(v)
-	if truckThump and not r.truckThump and #bangs == 0 then
-		local best, bestD = nil, nil
-		for _, z in ipairs(r.zombies) do
-			if inAttackState(z) then
-				local d = (z:getX() - v:getX()) ^ 2 + (z:getY() - v:getY()) ^ 2
-				if not bestD or d < bestD then best, bestD = z, d end
-			end
-		end
-		if best then
-			table.insert(bangs, best)
-			r.seenThump = true
-		end
-	end
-	r.truckThump = truckThump
 	if r.seenThump then return bangs end
 
 	-- No bang sound seen yet: zombies in the attack state bang at the pace of
@@ -451,7 +426,8 @@ local function newBangs(r, v, now)
 	r.attackSince = r.attackSince or {}
 	local since = {}
 	for _, z in ipairs(r.zombies) do
-		if inAttackState(z) and z:getTarget() and try(z:getTarget(), "getVehicle") == v then
+		local target = try(z, "getTarget")
+		if not modBang(z) and inAttackState(z) and target and try(target, "getVehicle") == v then
 			since[z] = r.attackSince[z] or now
 			if now - since[z] >= DOOR_BANG_MS then
 				since[z] = now
@@ -468,30 +444,17 @@ local function newBangs(r, v, now)
 	return bangs
 end
 
--- Returns true when the rider was knocked off.
+-- Vanilla attacks on the truck. Returns true when the rider was knocked off.
 function R.zombieContact(r, speed, now)
 	if not PP.option("ZombieGrab") then return false end
-	local p, v = r.player, r.vehicle
+	local v = r.vehicle
 	if now >= (r.nextScan or 0) then
 		r.nextScan = now + SCAN_MS
 		r.zombies = zombiesAt(v)
-		redirect(v, r.zombies)
 	end
 	if not r.zombies or #r.zombies == 0 then return false end
-	local bangs = newBangs(r, v, now)
-	if #bangs == 0 then return false end
-	if not r.loggedBang then
-		r.loggedBang = true
-		PP.log(string.format("zombie banged on the truck (sound seen=%s, speed=%.1f, knock-off chance=%.0f%%)",
-			tostring(r.seenThump == true), speed, R.grabChance(v)))
-	end
-	if speed > PP.option("ZombieGrabSpeed") or now - r.mountedAt < 1500 then return false end
-	for _, z in ipairs(bangs) do
-		if ZombRand(100) < R.grabChance(v) then
-			PP.log("knocked off the bed by a zombie banging on the truck")
-			R.dismount(p, nearestSide(v, z:getX(), z:getY()), true, true)
-			return true
-		end
+	for _, z in ipairs(vanillaBangs(r, v, now)) do
+		if R.onTruckBang(r, z:getX(), z:getY()) then return true end
 	end
 	return false
 end

@@ -12,7 +12,7 @@ Works on every vanilla pickup (all 29 variants):
 
 Spiritual successor to *Rideable Truckbed* (Build 41), rebuilt from scratch for Build 42. **No vanilla files are replaced**, so it stacks cleanly with other vehicle mods.
 
-> **Status: v0.5.1, in testing.** Tested in single player. Multiplayer is not tested yet (see "Multiplayer" below).
+> **Status: v0.5.2, in testing.** Tested in single player. Multiplayer is not tested yet (see "Multiplayer" below).
 
 ---
 
@@ -28,7 +28,7 @@ Spiritual successor to *Rideable Truckbed* (Build 41), rebuilt from scratch for 
 | Change sides | Right-click or V → **Move to other side of bed** (when it is free). |
 | V menu on the bed | Pressing **V** on the bed opens the riding menu: Hop out / Jump out!, Smash rear window or Crawl into the cabin, Move to other side. |
 | Losing footing | Standing in a moving truck above the *stumble speed* gives a small, speed-based chance each second to lose footing (×3 off-road). A crash (sudden speed drop) always knocks a standing rider down. Losing footing sits you down for 2.5 s and costs a little endurance. Optional: hard crashes throw standing riders out. Seated riders are safe. |
-| Zombies | Riders up on the bed are never attacked directly. Vanilla zombies go for the truck itself when someone sits inside it, banging on it. Each bang on a stopped or slow truck can knock every bed rider off (30 % per bang when stopped by default, falling with speed to none at the max speed). You land **on your back** beside the truck, next to the zombie, where zombies attack you as usual. Zombies that come for a bed rider are turned to the people inside the truck, so they bang on it. With nobody inside, zombies crowd the truck but nothing knocks riders off. |
+| Zombies | Riders up on the bed are never attacked directly. Zombies attack the **truck** instead: a zombie that comes for a bed rider walks up to the bed right next to them (or behind the tailgate) and bangs on the truck with the game's own door-bang animation, also when nobody is in the cab. Zombies after someone in the cab bang on it the vanilla way, which counts too. Each bang on a stopped or slow truck can knock every bed rider off (30 % per bang when stopped by default, falling with speed to none at the max speed). You land **on your back** beside the truck, next to the zombie, where zombies attack you as usual. |
 | Room in the bed / back | Riders count toward the bed's or van cargo area's weight capacity: everything they carry plus a little for their body (sandbox). You can't get on if it would go over (**Not enough room in the truck bed / in the back**), and while riders are aboard the container shows their weight and takes less cargo, like a full trunk. Moving items from your own pockets into the bed is always allowed. |
 | Vans | Every drivable 2-seat van (87: the Van family and all step vans) gets **4 cargo seats** in the back. They are normal passenger seats: you get in and out through the rear doors, sit facing forward, and are as safe as any car passenger. Pick them in the game's own seat menu (V → seats, or right-click → Enter). The front cargo seats can move up into the cab. |
 | Dash Bulldriver (bed cap) | The Bulldriver's cap is part of the truck and can't be removed. Its 2 bed spots are normal passenger seats like the van ones: open the rear hatch and climb in, sit facing forward under the cap, safe like any car passenger. No standing, aiming, wall riding or knock-offs. They take room in its cargo area. Modded removable covers (a part named like cover, cap, shell, topper, canopy or tonneau) work the same way while installed. |
@@ -93,10 +93,12 @@ Contents/mods/PickupPassengers/42/
     scripts/vehicles/PickupPassengers_Vehicles.txt   <- truck bed spots (seat template) for the 29 pickups
     scripts/vehicles/PickupPassengers_Vans.txt       <- 4 cargo seats for the 87 two-seat vans
     AnimSets/player/idle/PP_BedWallSit.xml            <- sitting on the bed wall (game's chair animation)
+    AnimSets/zombie/bumped/PP_TruckBang.xml           <- zombie banging on the truck (game's door-bang animation)
     sandbox-options.txt
     lua/shared/PickupPassengers/PP_Core.lua          <- seat detection, options, text, rider effects
     lua/shared/PickupPassengers/PP_Vehicles.lua      <- truck and van self-check, seat part hooks
     lua/client/PickupPassengers/PP_BedRide.lua       <- riding ON the bed: sit, stand to shoot, hop off, stumbles, zombie knock-offs
+    lua/client/PickupPassengers/PP_ZombieBang.lua    <- zombies walk up to the bed and bang on the truck
     lua/client/PickupPassengers/PP_Menu.lua          <- climb-in menu options, interact key, guards
     lua/client/PickupPassengers/PP_Load.lua          <- riders count toward bed / van cargo weight
     lua/client/PickupPassengers/PP_RearWindow.lua    <- smash the rear window, crawl between bed and cabin
