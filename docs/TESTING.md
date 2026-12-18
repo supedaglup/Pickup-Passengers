@@ -33,11 +33,11 @@ After a test, open `C:\Users\<you>\Zomboid\console.txt` and search for `PickupPa
 
 ## E. Riding a moving truck (needs a second player, or let the truck roll)
 - [ ] You stay on the bed and move smoothly with the truck.
-- [ ] Standing above 25 km/h, now and then: **Lost footing!**, and you sit down.
+- [ ] Standing above 25 km/h, now and then you lose your footing and sit down (no pop-up text).
 - [ ] **Jump out!** while moving: stagger or fall, plus scrapes.
 
 ## F. Zombies
-- [ ] Truck stopped, a zombie walks up to your side: after a moment **Dragged off the truck!** and you land knocked down on that side.
+- [ ] Truck stopped, a zombie walks up to your side: after a moment it drags you off and you land knocked down on that side (no pop-up text).
 - [ ] Driving faster than 8 km/h past zombies: no grabs.
 - [ ] Sandbox option "Zombies can drag riders off" off: no grabs.
 

@@ -274,7 +274,6 @@ local function loseFooting(r, severe)
 	local p = r.player
 	R.setStanding(p, false)
 	r.noStandUntil = getTimestampMs() + 2500
-	PP.sayBad(p, "IGUI_PP_LostFooting")
 	PP.requestEnduranceLoss(p, severe and 0.10 or 0.03)
 end
 
@@ -327,7 +326,6 @@ function R.zombieGrab(r, speed, now)
 	if ZombRand(200) >= PP.option("ZombieGrabChance") then return false end
 
 	PP.log("dragged off the bed by a zombie at " .. string.format("%.2f", best) .. " tiles")
-	PP.sayBad(p, "IGUI_PP_GrabbedByZombie")
 	R.dismount(p, nearestSide(v, zombie:getX(), zombie:getY()), true, true)
 	try(zombie, "faceThisObject", p)
 	return true

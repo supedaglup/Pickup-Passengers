@@ -1,10 +1,8 @@
 {
-    "IGUI_PP_LostFooting": "Lost footing!",
     "IGUI_PP_ThrownOut": "Thrown from the truck!",
     "IGUI_PP_BedBlocked": "Tailgate blocked",
     "IGUI_PP_SideBlocked": "Side blocked, landed elsewhere",
     "IGUI_PP_SideTaken": "Someone is already there",
-    "IGUI_PP_GrabbedByZombie": "Dragged off the truck!",
     "IGUI_PP_TooFast": "Too fast to jump!",
     "IGUI_SeatTruckBedLeft": "Truck Bed (left)",
     "IGUI_SeatTruckBedRight": "Truck Bed (right)",

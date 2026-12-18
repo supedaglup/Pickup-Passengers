@@ -72,7 +72,7 @@ Goal from the brief: standing should be a *choice with a cost*, not a free upgra
 - **Seated riders are never affected.** Sitting is the safe way to travel.
 - **Bumps:** above the sandbox *stumble speed* (25 km/h default) a standing rider rolls, every half second, a chance of `0.3% × (km/h over the threshold)`, tripled off-road, capped at 25%. At 40 km/h on a road that is ~4.5% per check, so on average one stumble every ~11 s; at 35 km/h off-road about one every 4 s. Below the threshold: never.
 - **Crashes:** the client tracks the truck's speed every frame. A drop of at least the *crash sensitivity* (12 km/h in one frame) is a crash and always knocks a standing rider down. Running over one zombie costs a few km/h and stays under it.
-- **Losing footing** = aiming is cancelled (rider drops back down), aiming is suppressed for 1.5 s, a small endurance loss, and a red "Lost footing!" text. Optional sandbox setting: a crash at ≥30 km/h throws the rider out of the bed (a forced exit that ignores the "stopped" and bail-out speed rules).
+- **Losing footing** = aiming is cancelled (rider drops back down), aiming is suppressed for 1.5 s and a small endurance loss (no pop-up text since v0.4.0: the rider sitting down shows what happened). Optional sandbox setting: a crash at ≥30 km/h throws the rider out of the bed (a forced exit that ignores the "stopped" and bail-out speed rules).
 
 The detection runs on the rider's own client. The endurance loss is applied by the server in multiplayer (B42 stats are server-owned; vanilla 42.23 changes them with `getStats():remove(CharacterStat.ENDURANCE, x)` – the old `getEndurance/setEndurance` no longer exist).
 

@@ -54,7 +54,6 @@ end
 local function loseFooting(playerObj, st, now, severe)
 	cancelAim(playerObj)
 	st.noAimUntil = now + COOLDOWN_MS
-	PP.sayBad(playerObj, "IGUI_PP_LostFooting")
 	-- Server-side in multiplayer (B42 stats belong to the server)
 	PP.requestEnduranceLoss(playerObj, severe and 0.10 or 0.03)
 end
