@@ -12,7 +12,7 @@
 PickupPassengers = PickupPassengers or {}
 local PP = PickupPassengers
 
-PP.VERSION = "0.3.1"
+PP.VERSION = "0.4.0"
 
 -- Naming conventions (see the vehicle script file for the full explanation)
 PP.SEAT_ID_PREFIX   = "TruckBed"      -- passenger id prefix        -> bed seat
@@ -196,10 +196,13 @@ PP.TEXT = {
 	ContextMenu_PP_JumpOutRight    = "Jump out! (right side)",
 	ContextMenu_PP_MoveOtherSide   = "Move to other side of bed",
 	ContextMenu_PP_ExitTailgate    = "Climb out (tailgate)",
+	ContextMenu_PP_StandUp         = "Stand up",
+	ContextMenu_PP_SitOnWall       = "Sit on the bed wall",
+	IGUI_PP_SideTaken              = "Someone is already there",
 	IGUI_PP_LostFooting            = "Lost footing!",
 	IGUI_PP_ThrownOut              = "Thrown from the truck!",
 	IGUI_PP_BedBlocked             = "Tailgate blocked",
-	IGUI_PP_SideBlocked            = "Side blocked, used the tailgate",
+	IGUI_PP_SideBlocked            = "Side blocked, landed elsewhere",
 	IGUI_PP_TooFast                = "Too fast to jump!",
 }
 

@@ -143,3 +143,30 @@ The 42.23 files settled the syntax, names and hooks. What only a game session ca
 | `FillMenuInsideVehicle` hooked | Does not exist in 42.23 (hook was already optional) | Unchanged (radial menu covers it) |
 
 Confirmed unchanged in 42.23: `ISVehicleMenu.FillMenuOutsideVehicle(player, context, vehicle, test)` (player is a number), `showRadialMenu(playerObj)` (calls `showRadialMenuOutside` itself), `onEnter(playerObj, vehicle, seat)`, `getVehicleToInteractWith(playerObj)`, `ISSwitchVehicleSeat:isValid()` with `self.seatTo`, `vehicle:getAreaCenter(name)` returning a vector, `area = ...` inside `position outside`, and `hasRoof` / `showPassenger` as passenger keys.
+
+## 11. v0.4.0: riding ON the bed instead of in a seat
+
+In-game tests on 42.23 settled three things about vehicle passengers:
+
+- A seated passenger always faces forward. `rotate` in the seat's `position inside` is ignored, and so is Lua `setDir` every tick.
+- No passenger can stand up or fire, not even in a front seat with the window smashed. `hasRoof = false` only shows the aiming reticle.
+- So with seats, "sit on the bed wall facing inward" and "stand up and shoot" are both impossible.
+
+Since v0.4.0 a bed rider is a normal on-foot player that the mod keeps on the bed (`client/PickupPassengers/PP_BedRide.lua`):
+
+- **Getting on:** "Ride in truck bed", the interact key at the tailgate, or the vanilla seat window. The rider walks to the tailgate, then is placed on that side's bed wall.
+- **Sitting:** a new animation entry, `AnimSets/player/idle/PP_BedWallSit.xml`, plays the game's own chair animation (`Bob_SatChair`) while the variables `PP_BedWallSit` and `PP_BedSitOk` are set. The rider is turned to face the middle of the bed. Movement keys are ignored while sitting.
+- **Standing:** chosen from the menu, or by aiming. The rider stands in the bed and aims and fires as on foot. Lost footing and crashes work as before (sandbox options), but they sit you down instead of out of a seat.
+- **Every frame**, both on player update and just before drawing, the rider is put back at the truck-relative spot (the bed seat's `inside` offset). The game's falling state is cleared each time, because nothing under the rider counts as floor.
+- **Getting off:** hop out (or jump out while moving) over the left or right side, falling back to the other side or the tailgate.
+
+The bed seats and their parts stay in the vehicle scripts. They give the spots and the climb-in areas, and keep modded-truck support working, but nobody sits in them any more.
+
+Measured in game: the truck's z is 0.000 and the bed seat spot is 0.050 above it. The game pulled a held player down by up to 0.05 per frame and showed the falling animation. The truck body did not push the player at all.
+
+Still to verify:
+1. Clearing the falling state stops the falling animation.
+2. Heights look right.
+3. Aiming and firing work while held.
+4. Riding a moving truck looks smooth.
+5. In multiplayer, other players see the rider correctly and the server's anti-cheat accepts a player moving at truck speed.

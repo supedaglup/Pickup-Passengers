@@ -6,7 +6,7 @@ Adds two **truck bed seats** to every vanilla pickup (Chevalier D6 and Dash Bull
 
 Spiritual successor to *Rideable Truckbed* (Build 41). Rebuilt from scratch for Build 42: **no vanilla files are replaced** – the mod only adds seats through script overrides, so it stacks cleanly with other vehicle mods.
 
-> **Status: v0.3.0 – in testing.** The first in-game test (v0.2.0) showed the bed seats must be added in the vehicle script files, so v0.3.0 is back to re-declaring each pickup, with a self-check in the console. Seat positions come from Rideable Truckbed's tuned values. See [docs/TESTING.md](docs/TESTING.md) and [docs/DESIGN.md](docs/DESIGN.md) section 9.
+> **Status: v0.4.0 – in testing.** In-game tests showed B42 vehicle seats always face forward and can never stand or fire, so bed riders are no longer vehicle passengers: they sit ON the bed wall facing inward (or stand and shoot) and the mod carries them with the truck. See [docs/DESIGN.md](docs/DESIGN.md) section 11.
 
 ---
 

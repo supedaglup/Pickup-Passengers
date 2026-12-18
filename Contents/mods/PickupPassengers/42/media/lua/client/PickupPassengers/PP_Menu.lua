@@ -38,32 +38,32 @@ end
 -- Climbing in
 ---------------------------------------------------------------------------
 
--- Uses the vanilla enter flow: path to the seat's outside position (behind
--- the tailgate), then ISEnterVehicle. Vanilla handles walking and MP sync.
--- processEnter is called directly (not onEnter) so that holding Shift does not
--- send the player to the driver's seat first.
+-- Getting on the bed. Since v0.4.0 bed riders are not vehicle passengers:
+-- they walk to the tailgate and climb onto the bed wall (PP_BedRide.lua),
+-- because B42 seats cannot face inward, stand or fire.
+local function sideOfSeat(vehicle, seat)
+	local info = PP.getInfo(vehicle)
+	if info and info.label[seat] == "Right" then return "right" end
+	return "left"
+end
+
+local function bedSideFree(playerObj, vehicle, seat)
+	return not PP.ride.sideTaken(vehicle, sideOfSeat(vehicle, seat), playerObj)
+end
+
 function PP.onRideInBed(playerObj, vehicle, seat)
 	local radial = getPlayerRadialMenu(playerObj:getPlayerNum())
 	if radial and radial:isReallyVisible() then radial:undisplay() end
-	if not PP.canEnterSeat(playerObj, vehicle, seat) then return end
-	if PP.isEnterBlocked(playerObj, vehicle, seat) then
-		PP.sayBad(playerObj, "IGUI_PP_BedBlocked")
-		return
-	end
-	ISVehicleMenu.processEnter(playerObj, vehicle, seat)
+	PP.ride.walkAndMount(playerObj, vehicle, sideOfSeat(vehicle, seat))
 end
 
--- Vanilla processEnter: when a seat's entry spot is blocked it tries another
--- seat and then reads that seat's door, which crashes for a doorless bed
--- seat. Bed seats just report "Tailgate blocked" instead. This also covers
--- entering from the vanilla seat window (V / "Enter vehicle").
+-- Anything that would put a player into a bed SEAT (the vanilla seat
+-- window, V / "Enter vehicle") climbs onto the bed wall instead.
 local orig_processEnter = ISVehicleMenu.processEnter
 function ISVehicleMenu.processEnter(playerObj, vehicle, seat)
-	local ok, blocked = pcall(function()
-		return PP.isBedSeat(vehicle, seat) and PP.isEnterBlocked(playerObj, vehicle, seat)
-	end)
-	if ok and blocked then
-		PP.sayBad(playerObj, "IGUI_PP_BedBlocked")
+	local ok, isBed = pcall(PP.isBedSeat, vehicle, seat)
+	if ok and isBed then
+		PP.onRideInBed(playerObj, vehicle, seat)
 		return
 	end
 	return orig_processEnter(playerObj, vehicle, seat)
@@ -74,14 +74,14 @@ end
 -- vehicle part is in reach and you stand on a bed seat's climb-in spot, climb in.
 local function onUseVehicle(character, vehicle)
 	if not character or not vehicle then return end
-	if character:getVehicle() then return end
+	if character:getVehicle() or PP.ride.isRiding(character) then return end
 	local ok, err = pcall(function()
 		if vehicle:getUseablePart(character) then return end -- vanilla handles it
 		local info = PP.getInfo(vehicle)
 		if not info or not info.hasBed then return end
 		for _, seat in ipairs(info.bedSeats) do
 			local area = vehicle:getPassengerArea(seat)
-			if area and vehicle:isInArea(area, character) and PP.canEnterSeat(character, vehicle, seat) then
+			if area and vehicle:isInArea(area, character) and bedSideFree(character, vehicle, seat) then
 				PP.onRideInBed(character, vehicle, seat)
 				return
 			end
@@ -116,13 +116,13 @@ function ISVehicleMenu.FillMenuOutsideVehicle(player, context, vehicle, test)
 	local ok, err = pcall(function()
 		local playerObj = playerObjFrom(player)
 		if not playerObj or not vehicle or not context then return end
-		if playerObj:getVehicle() then return end
+		if playerObj:getVehicle() or PP.ride.isRiding(playerObj) then return end
 		local info = PP.getInfo(vehicle)
 		if not info or not info.hasBed then return end
 
 		local options = {}
 		for _, seat in ipairs(info.bedSeats) do
-			if PP.canEnterSeat(playerObj, vehicle, seat) then
+			if bedSideFree(playerObj, vehicle, seat) then
 				table.insert(options, seat)
 			end
 		end
