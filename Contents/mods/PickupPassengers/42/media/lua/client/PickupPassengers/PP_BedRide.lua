@@ -342,6 +342,14 @@ local function onFillMenu(playerNum, context, worldobjects, test)
 end
 Events.OnFillWorldObjectContextMenu.Add(onFillMenu)
 
+-- Safety net: the interact key (E by default) hops you off over your side.
+Events.OnKeyPressed.Add(function(key)
+	local p = getPlayer()
+	local r = R.get(p)
+	if not r then return end
+	if key == getCore():getKey("Interact") then R.dismount(p, r.side, false) end
+end)
+
 ---------------------------------------------------------------------------
 -- Getting on: walk to the tailgate, then climb onto the wall
 ---------------------------------------------------------------------------
