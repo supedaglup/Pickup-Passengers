@@ -308,4 +308,33 @@ While a bed is covered:
 - the bed-rider stumbles and the rear window crawl are off;
 - the seat counts toward the bed's weight like a van cargo seat.
 
-This path is untested, because no vanilla truck can reach it.
+This path is untested, because no vanilla truck can reach it. (v0.5.1: the Dash Bulldriver now takes this path, see 13b.)
+
+## 13. v0.5.1: zombies knock riders off by attacking the truck; the Bulldriver is capped
+
+### 13a. Zombies attack the truck, not the bed rider
+The 0.5.0 log confirmed again that zombies never start an attack on a bed rider: the swing detector saw nothing and the timer stood in. The user asked for no timer at all: riders are never attacked directly, and attacks on the truck can knock them off.
+
+How vanilla attacks a car (42.23 animation files, `AnimSets/zombie/attackvehicle*`, `actiongroups/zombie/idle/to_attackVehicle.xml`):
+- A zombie whose target sits inside a vehicle enters the `attackvehicle` state (`bAttackVehicle`; `attackvehicle-network` on MP clients).
+- If the passenger is exposed (open or broken window), it plays `bite`. Otherwise it plays `thump` (`Zombie_DoorBang`, or `Zombie_DoorShoulder` on small cars), with a `ThumpFrame` event at the end of each loop.
+- A bang plays the sound `ZombieThumpVehicle` or `ZombieThumpVehicleWindow` (`scripts/generated/sounds/zombies/sounds_zombie_foley.txt`).
+- Lua has no event for any of this.
+
+What the mod does (`R.zombieContact`, PP_BedRide.lua):
+- Every 250 ms it lists zombies within 3.5 tiles of the truck.
+- A zombie whose target is a local bed rider on this truck is re-targeted to the nearest person sitting inside the truck, so it bangs on the truck instead of standing there.
+- Each frame it watches for a bang: the start of a thump sound on a zombie's emitter, or on the truck's emitter (then counted for the nearest zombie in the attack state). Which emitter plays it is not known, so it checks both.
+- If no bang sound has ever been seen, a zombie in the attack state (`AttackVehicleState`, if Lua can see it, or `bAttackVehicle`) whose target is in this truck counts one bang per 1.7 s. The log says so once.
+- Each bang rolls `R.grabChance` (unchanged: 30 % stopped, falling with speed to 0 at `ZombieGrabSpeed`) for each local rider. A knock-off is the old drag-off: onto the back, on the side of the zombie that banged.
+
+Removed: the direct scratch / cut / bite (`PP.applyZombieHit`, the `zombieHit` server command, the `ZombieAttack` sandbox option), the swing detector and the timer. The other zombie options keep their keys, with new texts.
+
+Known gap: with nobody inside the truck, zombies have no reason to attack it, so they crowd around and riders are safe. Whether that is wanted is up to the user.
+
+### 13b. The Dash Bulldriver is a capped bed
+In 42.23 the Bulldriver (`PickUpVan*`, all 20 drivable variants) has its cap in the model (`Vehicles_PickUpVan`, texture `vehicle_pickupshell`). Its cargo part is a closed `TruckBed` (capacity 130) behind a `TrunkDoor` hatch. The Chevalier D6 has an open `TruckBedOpen`. Checked on every `template vehicle PickUp*` in the game's scripts.
+- `PP.bedCovered` returns true for a vehicle with a `TruckBed` part and no `TruckBedOpen` part, so all the covered-bed rules from 12e apply.
+- The Bulldrivers now use the new template `PickupPassengers_CappedBed` instead of `PickupPassengers_TruckBed`. It keeps the same passenger ids (`TruckBedLeft` / `TruckBedRight`) and seat parts. The passengers have `hasRoof = true`, `door = TrunkDoor`, `area = TruckBed`. They sit facing forward at ±0.1758 / -0.1374 / -0.7824 (the Bulldriver's cab seat x and height; the B41 bed values). There are open / close door animations like the van cargo seats.
+- Vanilla never uses a trunk hatch as a passenger door. This is untested, like the van `DoorRear` seats.
+- The vanilla Exit hook no longer offers "hop out over the side" on a covered bed.

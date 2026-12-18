@@ -2,15 +2,17 @@
 
 Ride in the back of pickup trucks.
 
-Works on every vanilla pickup (Chevalier D6 and Dash Bulldriver, all 29 variants):
-- Climb in at the tailgate and sit **on the bed wall, facing inward**.
+Works on every vanilla pickup (all 29 variants):
+- **Chevalier D6** (open bed): climb in at the tailgate and sit **on the bed wall, facing inward**.
 - Hold aim to **stand up and shoot**.
 - Hop out over either side, or jump out of a moving truck.
-- Watch your footing when the driver gets wild, and watch out for zombies when the truck stops.
+- Watch your footing when the driver gets wild, and watch out when zombies bang on the stopped truck.
+- **Dash Bulldriver** (bed cap): 2 protected passenger seats under the cap, through the rear hatch.
+- **Vans**: 4 passenger seats in the back.
 
 Spiritual successor to *Rideable Truckbed* (Build 41), rebuilt from scratch for Build 42. **No vanilla files are replaced**, so it stacks cleanly with other vehicle mods.
 
-> **Status: v0.5.0, in testing.** Tested in single player. Multiplayer is not tested yet (see "Multiplayer" below).
+> **Status: v0.5.1, in testing.** Tested in single player. Multiplayer is not tested yet (see "Multiplayer" below).
 
 ---
 
@@ -26,10 +28,10 @@ Spiritual successor to *Rideable Truckbed* (Build 41), rebuilt from scratch for 
 | Change sides | Right-click or V → **Move to other side of bed** (when it is free). |
 | V menu on the bed | Pressing **V** on the bed opens the riding menu: Hop out / Jump out!, Smash rear window or Crawl into the cabin, Move to other side. |
 | Losing footing | Standing in a moving truck above the *stumble speed* gives a small, speed-based chance each second to lose footing (×3 off-road). A crash (sudden speed drop) always knocks a standing rider down. Losing footing sits you down for 2.5 s and costs a little endurance. Optional: hard crashes throw standing riders out. Seated riders are safe. |
-| Zombies | While the truck is stopped or slow, zombies next to a rider (sitting or standing) go for them like through an open car window. Each real swing (the zombie's attack animation) can land a scratch, cut or bite on a body part it can reach, with clothing protection and infection as usual, or grab the rider and drag them off onto their back. Grabs are most likely with the truck standing still (30 % per swing by default) and get rarer the faster it goes, down to none at the max speed. |
+| Zombies | Riders up on the bed are never attacked directly. Vanilla zombies go for the truck itself when someone sits inside it, banging on it. Each bang on a stopped or slow truck can knock every bed rider off (30 % per bang when stopped by default, falling with speed to none at the max speed). You land **on your back** beside the truck, next to the zombie, where zombies attack you as usual. Zombies that come for a bed rider are turned to the people inside the truck, so they bang on it. With nobody inside, zombies crowd the truck but nothing knocks riders off. |
 | Room in the bed / back | Riders count toward the bed's or van cargo area's weight capacity: everything they carry plus a little for their body (sandbox). You can't get on if it would go over (**Not enough room in the truck bed / in the back**), and while riders are aboard the container shows their weight and takes less cargo, like a full trunk. Moving items from your own pockets into the bed is always allowed. |
 | Vans | Every drivable 2-seat van (87: the Van family and all step vans) gets **4 cargo seats** in the back. They are normal passenger seats: you get in and out through the rear doors, sit facing forward, and are as safe as any car passenger. Pick them in the game's own seat menu (V → seats, or right-click → Enter). The front cargo seats can move up into the cab. |
-| Bed covers | Vanilla 42.23 has no pickup bed cover. If a mod adds one (a part named like cover, cap, shell, topper, canopy or tonneau), a covered bed works like the van: its 2 spots become normal passenger seats, no standing, aiming or zombie grabs, until the cover is removed. |
+| Dash Bulldriver (bed cap) | The Bulldriver's cap is part of the truck and can't be removed. Its 2 bed spots are normal passenger seats like the van ones: open the rear hatch and climb in, sit facing forward under the cap, safe like any car passenger. No standing, aiming, wall riding or knock-offs. They take room in its cargo area. Modded removable covers (a part named like cover, cap, shell, topper, canopy or tonneau) work the same way while installed. |
 | Rear window | From the bed or the cabin: **Smash rear window** (the game's own smash action). Once it is smashed or removed, riders can **Crawl into the cabin** (a free seat) and people in the cabin can **Crawl into the truck bed** from the V menu, about 4 s, also while moving. Picking a cabin seat in the game's own menus while on the bed does the same, or (window intact, truck stopped) climbs off and walks to the door. |
 | Modded trucks | Any pickup can get bed spots with a few script lines. See [docs/MODDED_TRUCKS.md](docs/MODDED_TRUCKS.md). |
 
@@ -54,10 +56,9 @@ Scrapes and endurance loss are applied by the server, which owns health in Build
 | Crash sensitivity (km/h lost per frame) | 12 | Speed drop that counts as a crash. One zombie hit stays below it |
 | Hard crashes throw standing riders out | off | Crash at ≥30 km/h while standing ejects the rider |
 | Fracture speed when jumping out (km/h) | 50 | From this speed a jump can break a bone (20 % plus 2 % per km/h above) |
-| Zombies can attack riders | on | Scratches, cuts and bites from a zombie right next to a rider |
-| Zombies can drag riders off | on | A zombie right next to a rider can pull them off the truck |
-| Max truck speed for zombie attacks and grabs (km/h) | 8 | Both only happen at this speed or slower |
-| Zombie grab chance when stopped (% per attack) | 30 | Chance that a zombie's swing grabs the rider and drags them off, with the truck standing still. It drops steadily with speed, to 0 at the max speed above |
+| Zombies banging on the truck can knock riders off | on | Each bang on the stopped or slow truck can knock bed riders off |
+| Max truck speed for zombie knock-offs (km/h) | 8 | Knock-offs only happen at this speed or slower |
+| Knock-off chance when stopped (% per bang) | 30 | Chance per bang that each bed rider is knocked off, with the truck standing still. It drops steadily with speed, to 0 at the max speed above |
 | Room a rider takes up (weight) | 5 | Added to what a rider carries when counting them against the bed or van cargo capacity |
 
 ---
@@ -95,7 +96,7 @@ Contents/mods/PickupPassengers/42/
     sandbox-options.txt
     lua/shared/PickupPassengers/PP_Core.lua          <- seat detection, options, text, rider effects
     lua/shared/PickupPassengers/PP_Vehicles.lua      <- truck and van self-check, seat part hooks
-    lua/client/PickupPassengers/PP_BedRide.lua       <- riding ON the bed: sit, stand to shoot, hop off, stumbles, zombie grabs
+    lua/client/PickupPassengers/PP_BedRide.lua       <- riding ON the bed: sit, stand to shoot, hop off, stumbles, zombie knock-offs
     lua/client/PickupPassengers/PP_Menu.lua          <- climb-in menu options, interact key, guards
     lua/client/PickupPassengers/PP_Load.lua          <- riders count toward bed / van cargo weight
     lua/client/PickupPassengers/PP_RearWindow.lua    <- smash the rear window, crawl between bed and cabin

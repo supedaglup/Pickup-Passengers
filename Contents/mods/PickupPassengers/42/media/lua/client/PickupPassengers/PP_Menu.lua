@@ -240,6 +240,7 @@ function ISVehicleMenu.onExit(playerObj, seatFrom)
 	local ok, err = pcall(function()
 		local vehicle = playerObj and playerObj:getVehicle()
 		if not vehicle or not PP.isRidingInBed(playerObj) then return end
+		if PP.bedCovered(vehicle) then return end -- capped bed: out through the hatch
 		if not vehicle:isStopped() then return end -- vanilla shows "can't exit a moving car"
 		local seat = seatFrom or vehicle:getSeat(playerObj)
 		if not vehicle:isExitBlocked(playerObj, seat) then return end

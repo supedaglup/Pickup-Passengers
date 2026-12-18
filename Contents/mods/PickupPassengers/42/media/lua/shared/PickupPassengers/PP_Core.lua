@@ -12,7 +12,7 @@
 PickupPassengers = PickupPassengers or {}
 local PP = PickupPassengers
 
-PP.VERSION = "0.5.0"
+PP.VERSION = "0.5.1"
 
 -- Naming conventions (see the vehicle script file for the full explanation)
 PP.SEAT_ID_PREFIX   = "TruckBed"      -- passenger id prefix        -> bed seat
@@ -52,7 +52,6 @@ PP.DEFAULTS = {
 	CrashThreshold          = 12,
 	ThrownOnCrash           = false,
 	JumpFractureSpeed       = 50,
-	ZombieAttack            = true,
 	ZombieGrab              = true,
 	ZombieGrabSpeed         = 8,
 	ZombieGrabChanceStopped = 30,
@@ -166,13 +165,23 @@ end
 ---------------------------------------------------------------------------
 -- Bed cover and cargo seats
 ---------------------------------------------------------------------------
--- Vanilla 42.23 has no pickup bed cover. Mods that add one (a cap, shell,
--- topper, canopy or tonneau part) are recognised by the part id while an
--- item is installed in it. Another mod can also replace this function.
+-- A covered bed is ridden like a van's cargo area: normal, protected
+-- passenger seats (no wall riding, standing or aiming).
+--   - The Dash Bulldriver (PickUpVan*) has its cap built into the model: its
+--     cargo part is a closed "TruckBed" behind a rear hatch (TrunkDoor),
+--     where the Chevalier D6 has an open "TruckBedOpen". Its cap can't be
+--     removed in 42.23, so it is always covered.
+--   - Mods that add a removable cover (a cap, shell, topper, canopy or
+--     tonneau part) are recognised by the part id while an item is installed.
+-- Another mod can also replace this function.
 local COVER_WORDS = { "cover", "cap", "shell", "topper", "canopy", "tonneau" }
 
 function PP.bedCovered(vehicle)
 	if not vehicle then return false end
+	if try(vehicle, "getPartById", "TruckBedOpen") == nil
+		and try(vehicle, "getPartById", "TruckBed") ~= nil then
+		return true
+	end
 	local count = try(vehicle, "getPartCount") or 0
 	for i = 0, count - 1 do
 		local part = try(vehicle, "getPartByIndex", i)
@@ -409,65 +418,6 @@ function PP.applyLanding(character, speed)
 	removeEndurance(character, math.min(0.5, speed * 0.004))
 end
 
--- A zombie on the ground attacking a rider up on the truck bed. It can only
--- reach some body parts, depending on whether the rider sits on the wall
--- (back to the zombie) or stands in the bed. Clothing protects as usual, and
--- infection follows the world's Transmission setting (bite always, laceration
--- 25 %, scratch 7 % when blood also infects). Runs on the server (MP) or
--- locally (SP).
-local REACH_SITTING = {
-	{ "Torso_Lower", 4 }, { "Torso_Upper", 2 }, { "Groin", 1 }, { "UpperLeg_L", 2 }, { "UpperLeg_R", 2 },
-	{ "Hand_L", 2 }, { "Hand_R", 2 }, { "ForeArm_L", 2 }, { "ForeArm_R", 2 }, { "Neck", 1 },
-}
-local REACH_STANDING = {
-	{ "LowerLeg_L", 4 }, { "LowerLeg_R", 4 }, { "UpperLeg_L", 2 }, { "UpperLeg_R", 2 },
-	{ "Foot_L", 2 }, { "Foot_R", 2 }, { "Hand_L", 1 }, { "Hand_R", 1 }, { "Groin", 1 },
-}
-
-local function infect(character, part)
-	pcall(part.SetInfected, part, true)
-	local bd = try(character, "getBodyDamage")
-	if bd then pcall(bd.setInfected, bd, true) end
-end
-
-function PP.applyZombieHit(character, standing)
-	if not character then return end
-	local list = standing and REACH_STANDING or REACH_SITTING
-	local part, partType = bodyPart(character, pickWeighted(list))
-	if not part then return end
-
-	local roll = ZombRand(100)
-	local kind = "scratch"
-	if roll < 15 then kind = "bite" elseif roll < 45 then kind = "laceration" end
-
-	-- Clothing protection, as for any zombie attack
-	local idx = BodyPartType.ToIndex(partType)
-	local def = try(character, "getBodyPartClothingDefense", idx, kind == "bite", false) or 0
-	if ZombRand(100) < def then
-		local bloodPart = BloodBodyPartType and BloodBodyPartType.FromIndex(idx)
-		if bloodPart then pcall(character.addHole, character, bloodPart) end
-		if isServer and isServer() and syncVisuals then pcall(syncVisuals, character) end
-		return
-	end
-
-	local lore = SandboxVars and SandboxVars.ZombieLore
-	local transmission = (lore and lore.Transmission) or 1
-	if kind == "bite" then
-		pcall(part.SetBitten, part, true)
-		pcall(part.AddDamage, part, 15)
-		if transmission ~= 4 then infect(character, part) end
-	elseif kind == "laceration" then
-		pcall(part.setCut, part, true)
-		pcall(part.AddDamage, part, 8)
-		if transmission == 1 and ZombRand(100) < 25 then infect(character, part) end
-	else
-		pcall(part.setScratched, part, true, true)
-		pcall(part.AddDamage, part, 4)
-		if transmission == 1 and ZombRand(100) < 7 then infect(character, part) end
-	end
-	bleedOn(character, partType)
-end
-
 local function sendOrApply(character, command, args, apply)
 	if isClient and isClient() then
 		sendClientCommand(character, PP.COMMAND_MODULE, command, args)
@@ -482,11 +432,6 @@ end
 
 function PP.requestEnduranceLoss(character, amount)
 	sendOrApply(character, "effects", { scrapes = 0, endurance = amount }, function() PP.applyEffects(character, 0, amount) end)
-end
-
-function PP.requestZombieHit(character, standing)
-	sendOrApply(character, "zombieHit", { standing = standing and true or false },
-		function() PP.applyZombieHit(character, standing) end)
 end
 
 -- Red text above the character's head (vanilla HaloTextHelper.addBadText).

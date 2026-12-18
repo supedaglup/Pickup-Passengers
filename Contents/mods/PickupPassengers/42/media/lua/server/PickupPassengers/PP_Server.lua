@@ -6,7 +6,6 @@
 	every player sees the same thing:
 	  effects   - endurance lost when losing footing
 	  landing   - wounds from jumping / being thrown / dragged off (by speed)
-	  zombieHit - a zombie on the ground attacking a rider on the bed
 	  riderLoad - a rider's weight in a bed / van cargo area, passed on to
 	              all clients
 	Values are clamped in PP_Core.lua.
@@ -22,8 +21,6 @@ local function onClientCommand(module, command, player, args)
 		PP.applyEffects(player, args.scrapes, args.endurance)
 	elseif command == "landing" then
 		PP.applyLanding(player, args.speed)
-	elseif command == "zombieHit" then
-		PP.applyZombieHit(player, args.standing == true)
 	elseif command == "riderLoad" then
 		-- A rider's weight in a bed / van cargo area: pass it on to every
 		-- client so all of them count it (PP_Load.lua).

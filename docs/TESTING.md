@@ -1,4 +1,4 @@
-# In-game test checklist (v0.5.0)
+# In-game test checklist (v0.5.1)
 
 Test in single player first, then on the dedicated server with two players. Make sure the game is **not paused** when you right-click; the game opens no right-click menus while paused.
 
@@ -15,7 +15,7 @@ After a test, open `C:\Users\<you>\Zomboid\console.txt` and search for `PickupPa
 - [ ] It also shows `van check (world init): 87 of 87 vans have cargo seats` and no `PROBLEM with vans` line.
 - [ ] It shows `riders now count toward truck bed / van cargo weight` (not `could not wrap ItemContainer`).
 
-## B. Climbing in
+## B. Climbing in (sections B to F use a Chevalier D6)
 - [ ] Right-click the stopped truck → **Ride in truck bed (left)**: you walk to the tailgate and end up sitting on the left wall, facing the middle of the bed, not sunk into it.
 - [ ] Same for **(right)**.
 - [ ] Standing right behind the tailgate and pressing **E** also climbs in.
@@ -40,13 +40,14 @@ After a test, open `C:\Users\<you>\Zomboid\console.txt` and search for `PickupPa
 - [ ] **Jump out!** at about 20 km/h: stagger, a couple of scrapes.
 - [ ] **Jump out!** at 70+ km/h: fall, many scrapes and cuts, often a fracture (health panel).
 
-## F. Zombies
-- [ ] Truck stopped, sitting on the wall, a zombie walks up to your side: it swings at you, and only when it swings do you sometimes get a scratch, cut or bite (health panel). Clothing can stop it.
-- [ ] Same while standing and aiming in the bed.
-- [ ] With the truck stopped, roughly 1 swing in 3 drags you off: you land **on your back** beside the truck.
-- [ ] Rolling slowly (about 5 km/h): grabs are clearly rarer.
-- [ ] Driving faster than 8 km/h past zombies: no attacks, no grabs.
-- [ ] `console.txt` shows `zombie in reach: ... AttackOutcome=...`. If it also says `never started an attack; using a timer instead`, zombies don't swing at bed height and a timer stands in.
+## F. Zombies (Chevalier D6, someone in the cab)
+You need someone sitting inside the truck: a second player in the cab (on the server, or split-screen with a controller). Zombies only attack a car that has someone inside it.
+- [ ] Truck stopped, you on the bed, zombies come: they never scratch or bite you up on the bed. They go to the truck and bang on it.
+- [ ] Roughly 1 bang in 3 knocks you off: you land **on your back** beside the truck, on the side of the zombie that banged. Down there they attack you as usual.
+- [ ] Rolling slowly (about 5 km/h): knock-offs are clearly rarer.
+- [ ] Driving faster than 8 km/h: no knock-offs.
+- [ ] `console.txt` shows `zombie banged on the truck (sound seen=true, ...)`. If it says `sound seen=false` or `bang sound can't be seen`, tell me: the bangs are then counted from the zombie's attack instead.
+- [ ] Nobody in the cab: zombies crowd the truck, nothing knocks you off.
 
 ## F2. Rear window
 - [ ] On the bed, right-click or V: **Smash rear window** breaks it (bare hands: glass cut, as usual).
@@ -69,6 +70,14 @@ After a test, open `C:\Users\<you>\Zomboid\console.txt` and search for `PickupPa
 - [ ] Exit: you get out at the rear doors.
 - [ ] With the van's cargo area almost full, getting into a cargo seat says **Not enough room in the back**.
 - [ ] Zombies at the rear doors with the doors closed can't hurt you.
+
+## H2. Dash Bulldriver (capped bed)
+- [ ] At the back of a Bulldriver: right-click → **Ride in truck bed (left)** (or V → seats): you open the rear hatch, climb in and sit facing forward under the cap. No wall riding.
+- [ ] Holding aim does nothing (you stay seated, like a car passenger).
+- [ ] The other bed seat works too; switching between the two works.
+- [ ] Exit: you get out at the rear hatch.
+- [ ] With its cargo area almost full: **Not enough room in the truck bed**.
+- [ ] Zombies around the truck can't hurt or knock you off.
 
 ## I. Multiplayer (dedicated server, 2 players)
 - [ ] Player B climbs onto the bed; player A sees B sitting on the wall, facing inward.

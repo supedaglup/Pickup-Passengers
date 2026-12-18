@@ -46,13 +46,6 @@ option PickupPassengers.JumpFractureSpeed
 	translation = PP_JumpFractureSpeed,
 }
 
-option PickupPassengers.ZombieAttack
-{
-	type = boolean,
-	default = true,
-	page = PickupPassengers,
-	translation = PP_ZombieAttack,
-}
 
 option PickupPassengers.ZombieGrab
 {

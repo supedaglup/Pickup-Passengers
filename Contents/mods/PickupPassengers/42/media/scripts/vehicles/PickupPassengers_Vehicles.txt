@@ -196,7 +196,157 @@ module Base
 		}
 	}
 
-	/* ---- The 29 drivable 42.23 pickups (Smashed/Burnt wrecks left out) ---- */
+	/* ---- Capped bed (v0.5.1): the Dash Bulldriver ----
+	   The Bulldriver's bed cap is part of its model and can't be removed in
+	   42.23: its cargo part is a closed "TruckBed" behind a rear hatch
+	   (TrunkDoor). So its two bed seats are normal, protected passenger seats,
+	   like the van cargo seats (PickupPassengers_Vans.txt): you open the hatch
+	   and climb in, sit facing forward under the cap, and can't stand or aim.
+	   Same passenger ids as the open bed (TruckBedLeft / TruckBedRight), so
+	   the Lua side finds them; PP.bedCovered() tells the two kinds apart.
+	   Seat position: the Bulldriver's own cab seat x / height (0.1758 /
+	   -0.1374, which are also the B41 Rideable Truckbed bed values), moved
+	   back into the bed (z -0.7824, the B41 value). */
+	template vehicle PickupPassengers_CappedBed
+	{
+		passenger TruckBedLeft
+		{
+			hasRoof = true,
+			door = TrunkDoor,
+			area = TruckBed,
+			position inside
+			{
+				offset = 0.1758 -0.1374 -0.7824,
+				rotate = 0.0 0.0 0.0,
+			}
+			position outside
+			{
+				offset = 0.0 -0.467 -1.3516,
+				rotate = 0.0 0.0 0.0,
+				area = TruckBed,
+			}
+			anim enter
+			{
+				anim = Climb_WindowA,
+				rate = 0.33,
+			}
+			anim idle
+			{
+				anim = Idle,
+				rate = 1.0,
+			}
+			anim exit
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+			}
+			anim openDoor
+			{
+				anim = WindowOpenSuccess,
+				rate = 0.3,
+			}
+			anim closeDoor
+			{
+				anim = Attack_Shove,
+				rate = 0.3,
+			}
+		}
+		passenger TruckBedRight
+		{
+			hasRoof = true,
+			door = TrunkDoor,
+			area = TruckBed,
+			position inside
+			{
+				offset = -0.1758 -0.1374 -0.7824,
+				rotate = 0.0 0.0 0.0,
+			}
+			position outside
+			{
+				offset = 0.0 -0.467 -1.3516,
+				rotate = 0.0 0.0 0.0,
+				area = TruckBed,
+			}
+			anim enter
+			{
+				anim = Climb_WindowA,
+				rate = 0.33,
+			}
+			anim idle
+			{
+				anim = Idle,
+				rate = 1.0,
+			}
+			anim exit
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+			}
+			anim openDoor
+			{
+				anim = WindowOpenSuccess,
+				rate = 0.3,
+			}
+			anim closeDoor
+			{
+				anim = Attack_Shove,
+				rate = 0.3,
+			}
+		}
+		passenger TruckBedLeft
+		{
+			switchSeat TruckBedRight
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+		}
+		passenger TruckBedRight
+		{
+			switchSeat TruckBedLeft
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+		}
+		part SeatTruckBedLeft
+		{
+			category = nodisplay,
+			area = TruckBed,
+			itemType = Base.NormalCarSeat,
+			container
+			{
+				seat = TruckBedLeft,
+				test = Vehicles.ContainerAccess.Seat,
+			}
+			lua
+			{
+				create = PickupPassengers.CreateBedSeat,
+				init = PickupPassengers.InitBedSeat,
+			}
+		}
+		part SeatTruckBedRight
+		{
+			category = nodisplay,
+			area = TruckBed,
+			itemType = Base.NormalCarSeat,
+			container
+			{
+				seat = TruckBedRight,
+				test = Vehicles.ContainerAccess.Seat,
+			}
+			lua
+			{
+				create = PickupPassengers.CreateBedSeat,
+				init = PickupPassengers.InitBedSeat,
+			}
+		}
+	}
+
+	/* ---- The 29 drivable 42.23 pickups (Smashed/Burnt wrecks left out) ----
+	   9 Chevalier D6 (open bed) and 20 Dash Bulldriver (capped bed). */
 	vehicle PickUpTruck
 	{
 		template = PickupPassengers_TruckBed,
@@ -244,102 +394,102 @@ module Base
 	}
 	vehicle PickUpVan
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVan_Camo
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVanMccoy
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVanBrickingIt
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVanBuilder
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVanCallowayLandscaping
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVanHeltonMetalWorking
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVanKimbleKonstruction
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVanMarchRidgeConstruction
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVanMetalworker
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVanYingsWood
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVanWeldingbyCamille
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVanLightsCarpenter
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVanLightsFire
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVanLightsFossoil
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVanLightsKentuckyLumber
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVanLightsPolice
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVanLightsRanger
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVanLightsStatePolice
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 	vehicle PickUpVanLightsLouisvilleCounty
 	{
-		template = PickupPassengers_TruckBed,
+		template = PickupPassengers_CappedBed,
 		seats = 4,
 	}
 }

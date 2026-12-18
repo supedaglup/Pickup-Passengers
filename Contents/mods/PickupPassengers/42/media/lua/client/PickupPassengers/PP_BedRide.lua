@@ -11,9 +11,9 @@
 	  Standing: hold aim and you stand up in the bed to shoot; let go and you
 	            sit back down. Standing in a moving truck can cost your footing.
 	  Leaving:  hop out over the left or right side (or jump out while moving).
-	  Zombies:  the game will not let a zombie reach someone this high, so when
-	            the truck is stopped or slow a zombie right at your side of the
-	            bed can grab you and drag you off (sandbox options).
+	  Zombies:  riders are never attacked up on the bed. When zombies bang on
+	            the stopped or slow truck (vanilla attacks on someone inside),
+	            each bang can knock riders off, onto the ground beside it.
 
 	Heights and spots are tuned in TUNE below.
 ]]
@@ -286,25 +286,30 @@ local function loseFooting(r, severe)
 	PP.requestEnduranceLoss(p, severe and 0.10 or 0.03)
 end
 
--- Zombies: the game never lets a zombie's attack connect with a player this
--- high up, so the mod does it, tied to the zombies' real swings. While the
--- truck is stopped or slow, every zombie on the ground next to the rider
--- (sitting or standing) is made to target them. Each time one starts an
--- attack (its animation sets AttackOutcome to "start"), about 0.4 s later
--- that swing either grabs the rider and drags them off onto their back
--- (ZombieGrabChanceStopped % per swing when the truck stands still, falling
--- steadily to 0 % at ZombieGrabSpeed), or has a 50 % chance to land: the server then
--- applies a scratch, laceration or bite to a body part it can reach, with
--- clothing protection and infection as usual (PP_Core.lua).
--- If a zombie never plays an attack next to the rider, a timer stands in
--- (one swing about every 1.5 s) and the log says so.
-local SCAN_MS = 500
-local SWING_HIT_DELAY = 400
-local REACH_SITTING = 1.2  -- tiles from the rider
-local REACH_STANDING = 1.5 -- standing a bit further into the bed
+-- Zombies (v0.5.1): bed riders are never attacked directly any more (no
+-- timer, no scratches or bites from up on the bed). Instead the mod follows
+-- vanilla's attacks on the truck itself:
+--   - A vanilla zombie that is after someone sitting INSIDE a vehicle stands
+--     at it and bangs on it (its "attackvehicle" state). Each bang plays
+--     ZombieThumpVehicle (or ZombieThumpVehicleWindow).
+--   - Every bang on this truck while it is stopped or slow can knock each bed
+--     rider off: ZombieGrabChanceStopped % when stopped, falling steadily to
+--     0 % at ZombieGrabSpeed (R.grabChance). The rider lands on their back on
+--     the side of the zombie that banged, where zombies attack them like any
+--     player on the ground.
+--   - A zombie at the truck that is after a bed rider (whom it can't reach
+--     up there) is turned to someone sitting inside the truck, if there is
+--     anyone, so it bangs on the truck instead of standing there.
+--   - The bangs are seen by their sound (on the zombie or the truck). If the
+--     sound can never be seen but a zombie is in the attack state, one bang
+--     per DOOR_BANG_MS stands in, and the log says so.
+local SCAN_MS = 250
+local SCAN_RANGE = 3.5      -- tiles from the truck's centre
+local DOOR_BANG_MS = 1700   -- one loop of the zombie door-bang animation (about)
+local THUMP_SOUNDS = { "ZombieThumpVehicle", "ZombieThumpVehicleWindow" }
 
--- Grab chance (%) for one swing: full when stopped, down to 0 at the
--- ZombieGrabSpeed limit (a zombie can hardly hold on to a moving rider).
+-- Knock-off chance (%) for one bang: full when stopped, down to 0 at the
+-- ZombieGrabSpeed limit (a zombie can hardly shake someone off a moving truck).
 function R.grabChance(v)
 	local base = tonumber(PP.option("ZombieGrabChanceStopped")) or 30
 	local limit = tonumber(PP.option("ZombieGrabSpeed")) or 8
@@ -323,27 +328,67 @@ local function nearestSide(v, x, y)
 	return dl <= dr and "left" or "right"
 end
 
-local function canReach(z)
-	return z and not z:isDead() and try(z, "isCrawling") ~= true and try(z, "isKnockedDown") ~= true
+local function isPlaying(emitter, name)
+	return emitter ~= nil and try(emitter, "isPlaying", name) == true
 end
 
-local function distTo(p, z)
-	return math.sqrt((z:getX() - p:getX()) ^ 2 + (z:getY() - p:getY()) ^ 2)
+local function playingThump(obj)
+	local emitter = try(obj, "getEmitter")
+	if not emitter then return false end
+	for _, name in ipairs(THUMP_SOUNDS) do
+		if isPlaying(emitter, name) then return true end
+	end
+	return false
 end
 
-local function zombiesInReach(p, v, reach)
-	local px, py = p:getX(), p:getY()
+-- The game's attack-vehicle state, if Lua can see it.
+local attackState = nil
+local function attackVehicleState()
+	if attackState == nil then
+		attackState = false
+		if AttackVehicleState and AttackVehicleState.instance then
+			local ok, s = pcall(AttackVehicleState.instance)
+			if ok and s then attackState = s end
+		end
+	end
+	return attackState or nil
+end
+
+-- Is this zombie in the middle of attacking a vehicle?
+local function inAttackState(z)
+	local st = attackVehicleState()
+	if st and try(z, "isCurrentState", st) == true then return true end
+	return try(z, "getVariableBoolean", "bAttackVehicle") == true
+end
+
+-- Someone sitting inside the truck, nearest to (x, y), or nil.
+local function occupantNear(v, x, y)
+	local best, bestD = nil, nil
+	for seat = 0, (v:getMaxPassengers() or 0) - 1 do
+		local c = try(v, "getCharacter", seat)
+		if c and not c:isDead() then
+			local d = (c:getX() - x) ^ 2 + (c:getY() - y) ^ 2
+			if not bestD or d < bestD then best, bestD = c, d end
+		end
+	end
+	return best
+end
+
+local function zombiesAt(v)
+	local vx, vy = v:getX(), v:getY()
 	local gz = math.floor(v:getZ() + 0.1)
 	local cell = getCell()
+	local r = math.ceil(SCAN_RANGE)
 	local found = {}
-	for dx = -2, 2 do
-		for dy = -2, 2 do
-			local sq = cell:getGridSquare(math.floor(px) + dx, math.floor(py) + dy, gz)
+	for dx = -r, r do
+		for dy = -r, r do
+			local sq = cell:getGridSquare(math.floor(vx) + dx, math.floor(vy) + dy, gz)
 			local objs = sq and sq:getMovingObjects()
 			if objs then
 				for i = 0, objs:size() - 1 do
 					local o = objs:get(i)
-					if instanceof(o, "IsoZombie") and canReach(o) and distTo(p, o) <= reach then
+					if instanceof(o, "IsoZombie") and not o:isDead()
+						and (o:getX() - vx) ^ 2 + (o:getY() - vy) ^ 2 <= SCAN_RANGE * SCAN_RANGE then
 						table.insert(found, o)
 					end
 				end
@@ -353,89 +398,101 @@ local function zombiesInReach(p, v, reach)
 	return found
 end
 
--- One zombie swing has come down on the rider. Returns true if dragged off.
-local function swingLands(r, z)
-	local p, v = r.player, r.vehicle
-	if PP.option("ZombieGrab") and ZombRand(100) < R.grabChance(v) then
-		PP.log("dragged off the bed by a zombie")
-		R.dismount(p, nearestSide(v, z:getX(), z:getY()), true, true)
-		return true
+-- Zombies after a bed rider go for the truck's occupants instead.
+local function redirect(v, zombies)
+	for _, z in ipairs(zombies) do
+		local target = try(z, "getTarget")
+		if target and instanceof(target, "IsoPlayer") and target:isLocalPlayer() and not target:getVehicle() then
+			local tr = R.riders[target:getPlayerNum()]
+			if tr and tr.vehicle == v then
+				local occ = occupantNear(v, z:getX(), z:getY())
+				if occ then try(z, "setTarget", occ) end
+			end
+		end
 	end
-	if PP.option("ZombieAttack") and ZombRand(2) == 0 then
-		PP.requestZombieHit(p, r.standing)
-		try(p, "playSound", "ZombieScratch")
-	end
-	return false
 end
 
--- Returns true when the rider was dragged off.
-function R.zombieContact(r, speed, now)
-	if not PP.option("ZombieAttack") and not PP.option("ZombieGrab") then return false end
-	local p, v = r.player, r.vehicle
-	if speed > PP.option("ZombieGrabSpeed") or now - r.mountedAt < 1500 then
-		r.near, r.pending = nil, nil
-		return false
+-- Bangs on the truck since the last call: { zombie, ... }
+local function newBangs(r, v, now)
+	local bangs = {}
+	-- Sound on each zombie
+	r.thumping = r.thumping or {}
+	local still = {}
+	for _, z in ipairs(r.zombies) do
+		if playingThump(z) then
+			if not r.thumping[z] then
+				table.insert(bangs, z)
+				r.seenThump = true
+			end
+			still[z] = true
+		end
 	end
-	local reach = r.standing and REACH_STANDING or REACH_SITTING
+	r.thumping = still
+	-- Sound on the truck: count it for the nearest attacking zombie
+	local truckThump = playingThump(v)
+	if truckThump and not r.truckThump and #bangs == 0 then
+		local best, bestD = nil, nil
+		for _, z in ipairs(r.zombies) do
+			if inAttackState(z) then
+				local d = (z:getX() - v:getX()) ^ 2 + (z:getY() - v:getY()) ^ 2
+				if not bestD or d < bestD then best, bestD = z, d end
+			end
+		end
+		if best then
+			table.insert(bangs, best)
+			r.seenThump = true
+		end
+	end
+	r.truckThump = truckThump
+	if r.seenThump then return bangs end
 
-	-- Every half second: who is close enough, and make them go for the rider.
+	-- No bang sound seen yet: zombies in the attack state bang at the pace of
+	-- the door-bang animation.
+	r.attackSince = r.attackSince or {}
+	local since = {}
+	for _, z in ipairs(r.zombies) do
+		if inAttackState(z) and z:getTarget() and try(z:getTarget(), "getVehicle") == v then
+			since[z] = r.attackSince[z] or now
+			if now - since[z] >= DOOR_BANG_MS then
+				since[z] = now
+				table.insert(bangs, z)
+				if not r.loggedFallback then
+					r.loggedFallback = true
+					PP.log("zombie is attacking the truck but its bang sound can't be seen; counting one bang per "
+						.. DOOR_BANG_MS .. " ms")
+				end
+			end
+		end
+	end
+	r.attackSince = since
+	return bangs
+end
+
+-- Returns true when the rider was knocked off.
+function R.zombieContact(r, speed, now)
+	if not PP.option("ZombieGrab") then return false end
+	local p, v = r.player, r.vehicle
 	if now >= (r.nextScan or 0) then
 		r.nextScan = now + SCAN_MS
-		r.near = zombiesInReach(p, v, reach)
-		local last = r.lastOutcome or {}
-		r.lastOutcome = {}
-		for _, z in ipairs(r.near) do
-			r.lastOutcome[z] = last[z]
-			if try(z, "getTarget") ~= p then try(z, "setTarget", p) end
-		end
-		if #r.near > 0 then
-			r.zombieSince = r.zombieSince or now
-			if not r.loggedZombie then
-				r.loggedZombie = true
-				PP.log(string.format("zombie in reach: %.2f tiles, standing=%s, AttackOutcome=%s",
-					distTo(p, r.near[1]), tostring(r.standing),
-					tostring(try(r.near[1], "getVariableString", "AttackOutcome"))))
-			end
-		else
-			r.zombieSince = nil
+		r.zombies = zombiesAt(v)
+		redirect(v, r.zombies)
+	end
+	if not r.zombies or #r.zombies == 0 then return false end
+	local bangs = newBangs(r, v, now)
+	if #bangs == 0 then return false end
+	if not r.loggedBang then
+		r.loggedBang = true
+		PP.log(string.format("zombie banged on the truck (sound seen=%s, speed=%.1f, knock-off chance=%.0f%%)",
+			tostring(r.seenThump == true), speed, R.grabChance(v)))
+	end
+	if speed > PP.option("ZombieGrabSpeed") or now - r.mountedAt < 1500 then return false end
+	for _, z in ipairs(bangs) do
+		if ZombRand(100) < R.grabChance(v) then
+			PP.log("knocked off the bed by a zombie banging on the truck")
+			R.dismount(p, nearestSide(v, z:getX(), z:getY()), true, true)
+			return true
 		end
 	end
-	if not r.near or #r.near == 0 then return false end
-
-	-- Every frame: did one of them just start a swing?
-	r.pending = r.pending or {}
-	for _, z in ipairs(r.near) do
-		local outcome = try(z, "getVariableString", "AttackOutcome")
-		if outcome == "start" and r.lastOutcome[z] ~= "start" then
-			r.seenSwing = true
-			table.insert(r.pending, { z = z, at = now + SWING_HIT_DELAY })
-		end
-		r.lastOutcome[z] = outcome
-	end
-
-	-- No attack animation seen at all: stand in with a timer.
-	if not r.seenSwing and r.zombieSince and now - r.zombieSince > 4000
-		and now >= (r.nextTimerSwing or 0) then
-		if not r.loggedTimer then
-			r.loggedTimer = true
-			PP.log("zombies next to the rider never started an attack; using a timer instead")
-		end
-		r.nextTimerSwing = now + 1200 + ZombRand(600)
-		table.insert(r.pending, { z = r.near[1], at = now })
-	end
-
-	-- Swings coming down now
-	local keep = {}
-	for _, s in ipairs(r.pending) do
-		if now >= s.at then
-			if canReach(s.z) and distTo(p, s.z) <= reach + 0.3 then
-				if swingLands(r, s.z) then return true end
-			end
-		else
-			table.insert(keep, s)
-		end
-	end
-	r.pending = keep
 	return false
 end
 
