@@ -3,5 +3,9 @@
     "IGUI_PP_ThrownOut": "Thrown from the truck!",
     "IGUI_PP_BedBlocked": "Tailgate blocked",
     "IGUI_PP_SideBlocked": "Side blocked, used the tailgate",
-    "IGUI_PP_TooFast": "Too fast to jump!"
+    "IGUI_PP_TooFast": "Too fast to jump!",
+    "IGUI_SeatTruckBedLeft": "Truck Bed (left)",
+    "IGUI_SeatTruckBedRight": "Truck Bed (right)",
+    "IGUI_VehiclePartSeatTruckBedLeft": "Truck Bed Seat (left)",
+    "IGUI_VehiclePartSeatTruckBedRight": "Truck Bed Seat (right)"
 }

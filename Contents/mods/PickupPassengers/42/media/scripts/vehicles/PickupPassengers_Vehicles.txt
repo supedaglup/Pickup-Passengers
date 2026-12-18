@@ -30,8 +30,10 @@
 
 	Coordinates are in vehicle-local units: x = left(+)/right(-),
 	y = up(+)/down(-), z = front(+)/back(-).
-	"position inside" values are the ones Rideable Truckbed (B41) tuned in game
-	for its rear bed seats on the Chevalier D6 (same model and scale in B42).
+	"position inside": riders sit ON the bed side walls, turned to face inward
+	(rotate y = -90 left, +90 right), facing each other across the bed. Being
+	tested in game (v0.3.1); the B41 Rideable Truckbed values, which sat riders
+	facing forward like in a car, were 0.1758 -0.1374 -0.7824 / rotate 0 0 0.
 */
 
 module Base
@@ -45,8 +47,8 @@ module Base
 			showPassenger = true,
 			position inside
 			{
-				offset = 0.1758 -0.1374 -0.7824,
-				rotate = 0.0 0.0 0.0,
+				offset = 0.33 -0.05 -0.70,
+				rotate = 0.0 -90.0 0.0,
 			}
 			position outside
 			{
@@ -80,8 +82,8 @@ module Base
 			showPassenger = true,
 			position inside
 			{
-				offset = -0.1758 -0.1374 -0.7824,
-				rotate = 0.0 0.0 0.0,
+				offset = -0.33 -0.05 -0.70,
+				rotate = 0.0 90.0 0.0,
 			}
 			position outside
 			{

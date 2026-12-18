@@ -12,7 +12,7 @@
 PickupPassengers = PickupPassengers or {}
 local PP = PickupPassengers
 
-PP.VERSION = "0.3.0"
+PP.VERSION = "0.3.1"
 
 -- Naming conventions (see the vehicle script file for the full explanation)
 PP.SEAT_ID_PREFIX   = "TruckBed"      -- passenger id prefix        -> bed seat

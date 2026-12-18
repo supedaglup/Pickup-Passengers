@@ -55,6 +55,10 @@ Vanilla pickups have `FrontLeft` (0) and `FrontRight` (1); our seats are appende
 
 ## 3. Standing up and firing
 
+**Status after the first in-game test (v0.3.0): not working.** The assumption below came from B41-era mods and could not be checked in the 42.23 files. In game, a bed rider with a shotgun got the aiming reticle but stayed in the seated pose, and firing did nothing. B42 has its own in-vehicle animation set (`AnimSets/player-vehicle/aim` and `ranged/firearm`), so the engine does support firing from a vehicle under some condition; nothing in the vanilla Lua or animation conditions refers to `hasRoof`, so the condition is decided in Java. Next step: test whether a vanilla front-seat passenger can fire with the window closed / open / smashed. If firing depends on an open window, the bed seats can get a hidden door/window that always counts as open.
+
+Original plan:
+
 Project Zomboid already supports attacking from a vehicle seat that has **`hasRoof = false`**: aiming stands the character up and the normal on-foot aim/fire animations play; releasing aim sits them back down. KI5's open-top and turret seats work this way, and the B41 Rideable Truckbed relied on the same flag. So the mod does not touch combat at all – it only flags the bed seats roofless.
 
 Known engine quirk (42.20+): with some animation mods the standing rider can snap back to seated when firing. The community mod *"[B42.20+] Vehicle Aim Roof Fix"* patches that animation set and is compatible with this mod.
@@ -108,7 +112,7 @@ Not modelled. Vanilla B42's vehicle mass handling for passengers needs to be che
 The 42.23 files settled the syntax, names and hooks. What only a game session can show:
 
 1. **Re-opening a vehicle adds to it.** Console shows `truck check (world init): 29 of 29 pickups have bed seats` and no `PROBLEM:` line, the trucks still look and drive normally, and the right-click menu offers the bed. This is the main check of the whole approach. Test it in a throwaway world first.
-2. **Bed seat positions** – riders may float, sink, or sit too far forward/back. Use the debug Vehicle Editor to tune `position inside`.
+2. **Bed seat positions and facing** – v0.3.1 puts riders on the side walls, turned inward with `rotate = 0 ∓90 0` (asked for in the first test: people sit on the bed wall facing inward, not forward like in a car seat). Not known yet whether the game applies `rotate` to a seated passenger: no vanilla passenger uses a non-zero rotation. If the rider faces outward, flip the signs; if not turned at all, the facing cannot be set from the script.
 3. **Climb-in and side hop-out spots** – may need moving in/out.
 4. **Seat parts:** trucks spawned after the mod was enabled *and* trucks that were already in the save can both be ridden (the second case tests the `init` hook). The mechanics screen shows no new parts.
 5. **Seat switching inside the bed** plays the climb animation and finishes.
