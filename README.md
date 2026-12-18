@@ -21,11 +21,12 @@ Spiritual successor to *Rideable Truckbed* (Build 41), rebuilt from scratch for 
 | Climb in | Right-click the truck → **Ride in truck bed (left/right)**, or press the interact key (**E**) right behind the tailgate. You walk to the tailgate and climb onto that side's bed wall. |
 | Sit on the wall | Riders sit on top of the bed wall facing the middle of the bed, using the game's own chair animation, and ride along with the truck. |
 | Stand and shoot | Hold aim (right mouse or the aim key) and you stand up in the bed; let go and you sit back down. While standing, a click fires instead of shoving (a shove can't reach the ground from up there). |
-| Get out | Right-click → **Hop out (left/right side)**, or press **E**. If that side is blocked you land on the other side or behind the tailgate. |
-| Jump out | While moving, the menu offers **Jump out!** (left/right) at any speed. The faster the truck, the harder the landing: you stagger (fall above 20 km/h) and get 0–3 scrapes depending on speed. |
+| Get out | Right-click or V menu → **Hop out (left/right side)**, or press **E**. If that side is blocked you land on the other side or behind the tailgate. |
+| Jump out | While moving, the menu offers **Jump out!** (left/right) at any speed. Everything grows with speed: stagger or fall, more scrapes, cuts above ~35 km/h, a chance of a deep wound above 60 km/h, extra damage, and from the *fracture speed* (default 50 km/h) a chance of a broken bone. |
 | Change sides | Right-click → **Move to other side of bed**. |
 | Losing footing | Standing in a moving truck above the *stumble speed* gives a small, speed-based chance each second to lose footing (×3 off-road). A crash (sudden speed drop) always knocks a standing rider down. Losing footing sits you down for 2.5 s and costs a little endurance. Optional: hard crashes throw standing riders out. Seated riders are safe. |
-| Zombies | Zombies can't reach up onto the bed, so a zombie right next to a rider can **drag them off the truck** while it is stopped or slow. The rider lands knocked down on that side. |
+| Zombies | While the truck is stopped or slow, a zombie right next to a rider (sitting or standing) attacks like through an open car window: scratches, cuts and bites on the body parts it can reach, with clothing protection and infection as usual. Now and then it grabs the rider and drags them off: they land on their back beside the truck. |
+| Rear window | If the pickup's rear window is smashed or removed, riders can **Crawl into the cabin** (a free seat), and people in the cabin can **Crawl into the truck bed** from the V menu. It takes about 4 seconds, longer than a normal seat switch. |
 | Modded trucks | Any pickup can get bed spots with a few script lines. See [docs/MODDED_TRUCKS.md](docs/MODDED_TRUCKS.md). |
 
 ### How it works (short)
@@ -48,9 +49,11 @@ Scrapes and endurance loss are applied by the server, which owns health in Build
 | Stumble speed (km/h) | 25 | Standing is always safe below this |
 | Crash sensitivity (km/h lost per frame) | 12 | Speed drop that counts as a crash. One zombie hit stays below it |
 | Hard crashes throw standing riders out | off | Crash at ≥30 km/h while standing ejects the rider |
+| Fracture speed when jumping out (km/h) | 50 | From this speed a jump can break a bone (20 % plus 2 % per km/h above) |
+| Zombies can attack riders | on | Scratches, cuts and bites from a zombie right next to a rider |
 | Zombies can drag riders off | on | A zombie right next to a rider can pull them off the truck |
-| Max speed for zombie grabs (km/h) | 8 | Grabs only happen at this speed or slower |
-| Zombie grab chance (% per second) | 40 | Chance each second while a zombie is right next to the rider |
+| Max truck speed for zombie attacks and grabs (km/h) | 8 | Both only happen at this speed or slower |
+| Zombie grab chance (% per second) | 15 | Chance each second while a zombie is right next to the rider |
 
 ---
 

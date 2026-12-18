@@ -8,10 +8,14 @@
     "Sandbox_PP_CrashThreshold_tooltip": "A sudden speed drop of at least this much counts as a crash and always knocks a standing rider down. Lower = more sensitive. Hitting a single zombie usually stays below this.",
     "Sandbox_PP_ThrownOnCrash": "Hard crashes throw standing riders out",
     "Sandbox_PP_ThrownOnCrash_tooltip": "If a standing rider is in a crash at 30 km/h or more, they are thrown out of the truck bed and get scrapes.",
+    "Sandbox_PP_JumpFractureSpeed": "Fracture speed when jumping out (km/h)",
+    "Sandbox_PP_JumpFractureSpeed_tooltip": "Jumping, being thrown or dragged out of a truck going at least this fast can break a bone: 20 % chance at this speed, 2 % more per km/h above it. Scrapes, cuts and damage grow with speed at any speed.",
+    "Sandbox_PP_ZombieAttack": "Zombies can attack riders",
+    "Sandbox_PP_ZombieAttack_tooltip": "A zombie right next to a rider on a stopped or slow truck can scratch, cut or bite them, like through an open car window. Clothing protects as usual.",
     "Sandbox_PP_ZombieGrab": "Zombies can drag riders off",
-    "Sandbox_PP_ZombieGrab_tooltip": "Zombies cannot reach someone up on a truck bed, so instead a zombie right next to a rider can grab them and drag them off the truck onto the ground, while the truck is stopped or slow.",
-    "Sandbox_PP_ZombieGrabSpeed": "Max speed for zombie grabs (km/h)",
-    "Sandbox_PP_ZombieGrabSpeed_tooltip": "Zombies can only drag riders off while the truck goes this fast or slower.",
+    "Sandbox_PP_ZombieGrab_tooltip": "A zombie right next to a rider on a stopped or slow truck can now and then grab them and drag them off the truck. They land on their back beside it.",
+    "Sandbox_PP_ZombieGrabSpeed": "Max truck speed for zombie attacks and grabs (km/h)",
+    "Sandbox_PP_ZombieGrabSpeed_tooltip": "Zombies can only attack riders or drag them off while the truck goes this fast or slower.",
     "Sandbox_PP_ZombieGrabChance": "Zombie grab chance (% per second)",
     "Sandbox_PP_ZombieGrabChance_tooltip": "Chance each second that a zombie right next to a rider drags them off."
 }

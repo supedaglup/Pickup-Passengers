@@ -204,3 +204,24 @@ Fallback if (1) or (2) turn out bad: a speed switch. Above a sandbox speed the r
 
 - Pop-up texts only appear when something the player tried is refused for a reason they can't see: "Tailgate blocked", "Someone is already there", and "The truck is moving" when trying to climb onto a moving truck. Being thrown out, losing footing, being dragged off, or landing on another side than chosen are visible, so they show no text.
 - Jumping out is allowed at any speed. The sandbox options "Allow jumping out of a moving truck" and "Max speed to jump out" are removed. The landing damage (stagger or fall, 0–3 scrapes, endurance above 20 km/h) is the price.
+
+### 11f. Landing damage, zombie attacks, rear window
+
+- **Landing** (jumping out, thrown out, or dragged off a moving truck): the server computes everything from the speed (`PP.applyLanding`):
+  - scrapes: 1 per 12 km/h, up to 5;
+  - cuts: above 35 km/h, one more per 20 km/h, up to 3;
+  - deep wound: above 60 km/h, with a chance of (speed − 60) × 1.5 %;
+  - damage: (speed − 10) / 2, spread over the hurt parts, with blood on them;
+  - fracture: from the sandbox *fracture speed* (default 50), with a chance of 20 % + 2 % per km/h above it, mostly on legs and forearms;
+  - endurance: speed × 0.004, up to 0.5.
+
+  This also fixed an old bug: the scrape list used "Knee" body parts, which don't exist in the game, so those scrapes were silently skipped.
+- **Zombie attacks:** the game never lets a zombie reach a rider at bed height, so the mod checks twice a second while the truck is at or below the sandbox speed.
+  - The nearest standing zombie within reach counts: 1.2 tiles for a sitting rider, 1.5 for a standing one. Crawling and knocked-down zombies don't.
+  - It swings about every 1.5 s, and half the swings land. The server then applies a scratch (55 %), laceration (30 %) or bite (15 %) to a body part it can reach: back, arms, hips and thighs when sitting on the wall; legs and feet when standing.
+  - Clothing defence is checked with `getBodyPartClothingDefense` (a blocked hit tears a hole). Infection follows `ZombieLore.Transmission`: bite always; laceration 25 % and scratch 7 % only with "Blood and Saliva"; never with "None".
+- **Grabs:** the default chance is now 15 % per second. The rider is turned to face the truck and falls backwards ("pushedFront", `Bob_StumbleBackFall`), so they land on their back.
+- **Rear window:** the part is `WindshieldRear`, which isn't openable in the base game. Crawling is allowed when it is removed, destroyed, or (for modded trucks) open.
+  - Bed → cabin: `ISCrawlRearWindow` (200 ticks, about 4 s) stops riding, then uses `vehicle:enter`, `setCharacterPosition`, `transmitCharacterPosition`, like the game's enter action.
+  - Cabin → bed: `vehicle:exit`, then the normal bed mount. The option is in the V radial menu.
+- The V radial menu now also lists the riding options (hop or jump out, other side, crawl into the cabin).

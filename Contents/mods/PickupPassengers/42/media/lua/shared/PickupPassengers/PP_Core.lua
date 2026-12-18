@@ -50,9 +50,11 @@ PP.DEFAULTS = {
 	StumbleSpeed            = 25,
 	CrashThreshold          = 12,
 	ThrownOnCrash           = false,
+	JumpFractureSpeed       = 50,
+	ZombieAttack            = true,
 	ZombieGrab              = true,
 	ZombieGrabSpeed         = 8,
-	ZombieGrabChance        = 40,
+	ZombieGrabChance        = 15,
 }
 
 function PP.option(name)
@@ -197,6 +199,9 @@ PP.TEXT = {
 	ContextMenu_PP_JumpOutRight    = "Jump out! (right side)",
 	ContextMenu_PP_MoveOtherSide   = "Move to other side of bed",
 	ContextMenu_PP_ExitTailgate    = "Climb out (tailgate)",
+	ContextMenu_PP_CrawlToCabin    = "Crawl into the cabin (%1)",
+	ContextMenu_PP_CrawlToBedLeft  = "Crawl into the truck bed (left)",
+	ContextMenu_PP_CrawlToBedRight = "Crawl into the truck bed (right)",
 	IGUI_PP_SideTaken              = "Someone is already there",
 	IGUI_PP_BedBlocked             = "Tailgate blocked",
 	IGUI_PP_TruckMoving            = "The truck is moving",
@@ -217,8 +222,6 @@ end
 -- server (PP_Server.lua) to apply these; in single player they apply locally.
 PP.COMMAND_MODULE = "PickupPassengers"
 
-local SCRAPE_PARTS = { "Hand_L", "Hand_R", "ForeArm_L", "ForeArm_R", "LowerLeg_L", "LowerLeg_R", "Knee_L", "Knee_R" }
-
 local function removeEndurance(character, amount)
 	if not amount or amount <= 0 then return end
 	local stats = try(character, "getStats")
@@ -228,48 +231,202 @@ local function removeEndurance(character, amount)
 	end
 end
 
--- Number of scrapes for a landing at this speed (km/h)
-function PP.scrapesForSpeed(speed)
-	if speed < 10 then return 0 end
-	if speed < 25 then return 1 end
-	if speed < 40 then return 2 end
-	return 3
+local function clamp(v, lo, hi)
+	v = tonumber(v) or 0
+	if v < lo then return lo end
+	if v > hi then return hi end
+	return v
 end
 
--- Applies scrapes + endurance loss. Runs on the server (MP) or locally (SP).
--- Values are clamped so a client cannot ask for anything worse than a hard landing.
+-- Picks a name from a weighted list { {"Name", weight}, ... }
+local function pickWeighted(list)
+	local total = 0
+	for _, e in ipairs(list) do total = total + e[2] end
+	local r = ZombRand(total)
+	for _, e in ipairs(list) do
+		if r < e[2] then return e[1] end
+		r = r - e[2]
+	end
+	return list[1][1]
+end
+
+local function bodyPart(character, name)
+	local bd = try(character, "getBodyDamage")
+	local partType = BodyPartType and BodyPartType[name]
+	if not bd or not partType then return nil end
+	return try(bd, "getBodyPart", partType), partType
+end
+
+-- Blood on the skin/clothes of that body part, and tell other players.
+local function bleedOn(character, partType)
+	local idx = BodyPartType.ToIndex(partType)
+	local bloodPart = BloodBodyPartType and BloodBodyPartType.FromIndex(idx)
+	if bloodPart then pcall(character.addBlood, character, bloodPart, false, true, false) end
+	if isServer and isServer() then
+		if syncVisuals then pcall(syncVisuals, character) end
+		if sendHumanVisual then pcall(sendHumanVisual, character) end
+	end
+end
+
+-- Removes endurance (lost footing). Runs on the server (MP) or locally (SP).
 function PP.applyEffects(character, scrapes, endurance)
 	if not character then return end
-	scrapes = math.max(0, math.min(3, math.floor(tonumber(scrapes) or 0)))
-	endurance = math.max(0, math.min(0.2, tonumber(endurance) or 0))
-	local bd = try(character, "getBodyDamage")
-	if bd and BodyPartType and scrapes > 0 then
-		for _ = 1, scrapes do
-			local partName = SCRAPE_PARTS[ZombRand(#SCRAPE_PARTS) + 1]
-			local partType = BodyPartType[partName]
-			local part = partType and try(bd, "getBodyPart", partType)
-			if part then pcall(part.setScratched, part, true, true) end
-		end
-	end
-	removeEndurance(character, endurance)
+	removeEndurance(character, clamp(endurance, 0, 0.2))
 end
 
-local function requestEffects(character, scrapes, endurance)
-	if isClient and isClient() then
-		sendClientCommand(character, PP.COMMAND_MODULE, "effects", { scrapes = scrapes, endurance = endurance })
+-- Landing after jumping out, being thrown out or dragged off a moving truck.
+-- Everything grows with speed (km/h):
+--   scrapes      1 per 12 km/h, up to 5
+--   cuts         above 35 km/h, 1 more per 20 km/h, up to 3
+--   deep wound   above 60 km/h, (speed - 60) x 1.5 % chance
+--   damage       (speed - 10) / 2 spread over the hurt body parts
+--   fracture     from the sandbox "fracture speed" up: 20 % + 2 % per km/h over
+--   endurance    speed x 0.004, up to 0.5
+-- Runs on the server (MP) or locally (SP).
+local LAND_PARTS = {
+	{ "Hand_L", 3 }, { "Hand_R", 3 }, { "ForeArm_L", 3 }, { "ForeArm_R", 3 },
+	{ "UpperArm_L", 1 }, { "UpperArm_R", 1 }, { "LowerLeg_L", 3 }, { "LowerLeg_R", 3 },
+	{ "UpperLeg_L", 1 }, { "UpperLeg_R", 1 }, { "Foot_L", 1 }, { "Foot_R", 1 },
+	{ "Torso_Lower", 1 }, { "Head", 1 },
+}
+local FRACTURE_PARTS = {
+	{ "LowerLeg_L", 4 }, { "LowerLeg_R", 4 }, { "ForeArm_L", 3 }, { "ForeArm_R", 3 },
+	{ "UpperLeg_L", 1 }, { "UpperLeg_R", 1 }, { "UpperArm_L", 1 }, { "UpperArm_R", 1 },
+	{ "Foot_L", 1 }, { "Foot_R", 1 }, { "Hand_L", 1 }, { "Hand_R", 1 },
+}
+
+function PP.applyLanding(character, speed)
+	if not character then return end
+	speed = clamp(speed, 0, 200)
+	if speed < 5 then return end
+
+	local scrapes = math.min(5, math.floor(speed / 12))
+	local cuts = 0
+	if speed > 35 then cuts = math.min(3, 1 + math.floor((speed - 35) / 20)) end
+	local hurt = {}
+
+	for _ = 1, scrapes do
+		local part, partType = bodyPart(character, pickWeighted(LAND_PARTS))
+		if part then
+			pcall(part.setScratched, part, true, true)
+			table.insert(hurt, { part, partType })
+		end
+	end
+	for _ = 1, cuts do
+		local part, partType = bodyPart(character, pickWeighted(LAND_PARTS))
+		if part then
+			pcall(part.setCut, part, true)
+			table.insert(hurt, { part, partType })
+		end
+	end
+	if speed > 60 and ZombRand(100) < (speed - 60) * 1.5 then
+		local part, partType = bodyPart(character, pickWeighted(LAND_PARTS))
+		if part then
+			pcall(part.generateDeepWound, part)
+			table.insert(hurt, { part, partType })
+		end
+	end
+
+	local fractureSpeed = PP.option("JumpFractureSpeed")
+	if speed >= fractureSpeed then
+		local chance = math.min(95, 20 + (speed - fractureSpeed) * 2)
+		if ZombRand(100) < chance then
+			local part, partType = bodyPart(character, pickWeighted(FRACTURE_PARTS))
+			if part and (try(part, "getFractureTime") or 0) <= 0 then
+				pcall(part.setFractureTime, part, 20 + ZombRand(15) + math.floor((speed - fractureSpeed) * 0.3))
+				table.insert(hurt, { part, partType })
+			end
+		end
+	end
+
+	local damage = math.max(0, speed - 10) / 2
+	if #hurt > 0 and damage > 0 then
+		for _, h in ipairs(hurt) do
+			pcall(h[1].AddDamage, h[1], damage / #hurt)
+			bleedOn(character, h[2])
+		end
+	end
+	removeEndurance(character, math.min(0.5, speed * 0.004))
+end
+
+-- A zombie on the ground attacking a rider up on the truck bed. It can only
+-- reach some body parts, depending on whether the rider sits on the wall
+-- (back to the zombie) or stands in the bed. Clothing protects as usual, and
+-- infection follows the world's Transmission setting (bite always, laceration
+-- 25 %, scratch 7 % when blood also infects). Runs on the server (MP) or
+-- locally (SP).
+local REACH_SITTING = {
+	{ "Torso_Lower", 4 }, { "Torso_Upper", 2 }, { "Groin", 1 }, { "UpperLeg_L", 2 }, { "UpperLeg_R", 2 },
+	{ "Hand_L", 2 }, { "Hand_R", 2 }, { "ForeArm_L", 2 }, { "ForeArm_R", 2 }, { "Neck", 1 },
+}
+local REACH_STANDING = {
+	{ "LowerLeg_L", 4 }, { "LowerLeg_R", 4 }, { "UpperLeg_L", 2 }, { "UpperLeg_R", 2 },
+	{ "Foot_L", 2 }, { "Foot_R", 2 }, { "Hand_L", 1 }, { "Hand_R", 1 }, { "Groin", 1 },
+}
+
+local function infect(character, part)
+	pcall(part.SetInfected, part, true)
+	local bd = try(character, "getBodyDamage")
+	if bd then pcall(bd.setInfected, bd, true) end
+end
+
+function PP.applyZombieHit(character, standing)
+	if not character then return end
+	local list = standing and REACH_STANDING or REACH_SITTING
+	local part, partType = bodyPart(character, pickWeighted(list))
+	if not part then return end
+
+	local roll = ZombRand(100)
+	local kind = "scratch"
+	if roll < 15 then kind = "bite" elseif roll < 45 then kind = "laceration" end
+
+	-- Clothing protection, as for any zombie attack
+	local idx = BodyPartType.ToIndex(partType)
+	local def = try(character, "getBodyPartClothingDefense", idx, kind == "bite", false) or 0
+	if ZombRand(100) < def then
+		local bloodPart = BloodBodyPartType and BloodBodyPartType.FromIndex(idx)
+		if bloodPart then pcall(character.addHole, character, bloodPart) end
+		if isServer and isServer() and syncVisuals then pcall(syncVisuals, character) end
+		return
+	end
+
+	local lore = SandboxVars and SandboxVars.ZombieLore
+	local transmission = (lore and lore.Transmission) or 1
+	if kind == "bite" then
+		pcall(part.SetBitten, part, true)
+		pcall(part.AddDamage, part, 15)
+		if transmission ~= 4 then infect(character, part) end
+	elseif kind == "laceration" then
+		pcall(part.setCut, part, true)
+		pcall(part.AddDamage, part, 8)
+		if transmission == 1 and ZombRand(100) < 25 then infect(character, part) end
 	else
-		PP.applyEffects(character, scrapes, endurance)
+		pcall(part.setScratched, part, true, true)
+		pcall(part.AddDamage, part, 4)
+		if transmission == 1 and ZombRand(100) < 7 then infect(character, part) end
+	end
+	bleedOn(character, partType)
+end
+
+local function sendOrApply(character, command, args, apply)
+	if isClient and isClient() then
+		sendClientCommand(character, PP.COMMAND_MODULE, command, args)
+	else
+		apply()
 	end
 end
 
 function PP.requestLandingHurt(character, speed)
-	local endurance = 0
-	if speed > 20 then endurance = 0.15 end
-	requestEffects(character, PP.scrapesForSpeed(speed), endurance)
+	sendOrApply(character, "landing", { speed = speed }, function() PP.applyLanding(character, speed) end)
 end
 
 function PP.requestEnduranceLoss(character, amount)
-	requestEffects(character, 0, amount)
+	sendOrApply(character, "effects", { scrapes = 0, endurance = amount }, function() PP.applyEffects(character, 0, amount) end)
+end
+
+function PP.requestZombieHit(character, standing)
+	sendOrApply(character, "zombieHit", { standing = standing and true or false },
+		function() PP.applyZombieHit(character, standing) end)
 end
 
 -- Red text above the character's head (vanilla HaloTextHelper.addBadText).

@@ -258,9 +258,20 @@ function ISVehicleMenu.showRadialMenu(playerObj)
 
 		local vehicle = playerObj:getVehicle()
 		if vehicle then
-			if not PP.isRidingInBed(playerObj) then return end
+			if not PP.isRidingInBed(playerObj) then
+				-- In the cabin: crawl out through a broken rear window
+				for _, opt in ipairs(PP.crawl.optionsFromCabin(playerObj)) do
+					menu:addSlice(opt[1], icon(opt[2]), opt[3], opt[4], opt[5], opt[6])
+				end
+				return
+			end
 			for _, opt in ipairs(buildInsideOptions(playerObj)) do
 				menu:addSlice(PP.text(opt[1]), icon(opt[2]), opt[3], opt[4], opt[5], opt[6])
+			end
+		elseif PP.ride.isRiding(playerObj) then
+			-- On the bed: hop / jump out, other side, crawl into the cabin
+			for _, opt in ipairs(PP.ride.menuOptions(playerObj)) do
+				menu:addSlice(opt[1], icon(opt[2]), opt[3], opt[4], opt[5], opt[6])
 			end
 		else
 			local near = nil

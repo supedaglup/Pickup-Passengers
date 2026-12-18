@@ -34,12 +34,21 @@ After a test, open `C:\Users\<you>\Zomboid\console.txt` and search for `PickupPa
 ## E. Riding a moving truck (needs a second player, or let the truck roll)
 - [ ] You stay on the bed and move smoothly with the truck.
 - [ ] Standing above 25 km/h, now and then you lose your footing and sit down (no pop-up text).
-- [ ] **Jump out!** while moving, also at high speed: it is always allowed, with a stagger or fall plus scrapes.
+- [ ] **Jump out!** at about 20 km/h: stagger, a couple of scrapes.
+- [ ] **Jump out!** at 70+ km/h: fall, many scrapes and cuts, often a fracture (health panel).
 
 ## F. Zombies
-- [ ] Truck stopped, a zombie walks up to your side: after a moment it drags you off and you land knocked down on that side (no pop-up text).
-- [ ] Driving faster than 8 km/h past zombies: no grabs.
-- [ ] Sandbox option "Zombies can drag riders off" off: no grabs.
+- [ ] Truck stopped, sitting on the wall, a zombie walks up to your side: it attacks every second or two. Some swings give scratches, cuts or bites (health panel), others miss or are stopped by clothing.
+- [ ] Same while standing and aiming in the bed.
+- [ ] Now and then it drags you off: you land **on your back** beside the truck.
+- [ ] Driving faster than 8 km/h past zombies: no attacks, no grabs.
+- [ ] Sandbox options "Zombies can attack riders" / "Zombies can drag riders off" off: no attacks / no grabs.
+
+## F2. Rear window
+- [ ] Rear window intact: no crawl options.
+- [ ] Smash the rear window. On the bed, right-click or V: **Crawl into the cabin (Front Right)** takes about 4 s and puts you in that seat.
+- [ ] In the cabin, V menu: **Crawl into the truck bed (left/right)** puts you on that bed wall.
+- [ ] Works while the truck is moving.
 
 ## G. Multiplayer (dedicated server, 2 players)
 - [ ] Player B climbs onto the bed; player A sees B sitting on the wall, facing inward.

@@ -234,10 +234,14 @@ function R.dismount(p, side, forced, knockDown)
 	end
 
 	if knockDown then
+		-- Pulled backwards off the wall: face the truck and fall on your back
+		-- ("pushedFront" plays Bob_StumbleBackFall).
+		p:faceLocationF(v:getX(), v:getY())
 		try(p, "setBumpType", "stagger")
 		try(p, "setVariable", "BumpDone", false)
 		try(p, "setVariable", "BumpFall", true)
-		try(p, "setVariable", "BumpFallType", "pushedBehind")
+		try(p, "setVariable", "BumpFallType", "pushedFront")
+		if speed >= 5 then PP.requestLandingHurt(p, speed) end
 	elseif speed >= 5 then
 		try(p, "setBumpType", "stagger")
 		try(p, "setVariable", "BumpDone", false)
@@ -245,6 +249,15 @@ function R.dismount(p, side, forced, knockDown)
 		try(p, "setVariable", "BumpFallType", "pushedFront")
 		PP.requestLandingHurt(p, speed)
 	end
+end
+
+-- Stop riding without moving the player (they are crawling into the cabin).
+function R.release(p)
+	if not R.get(p) then return end
+	R.riders[p:getPlayerNum()] = nil
+	setSitVars(p, false)
+	try(p, "setIgnoreMovement", false)
+	try(p, "setAuthorizeShoveStomp", true)
 end
 
 function R.moveOtherSide(p)
@@ -272,12 +285,17 @@ local function loseFooting(r, severe)
 	PP.requestEnduranceLoss(p, severe and 0.10 or 0.03)
 end
 
--- Zombies: the game does not let a zombie reach a player this high, so a
--- zombie right at the rider's side of the bed can drag them off instead,
--- while the truck is stopped or slow. The rider lands on the ground on that
--- side (knocked down), where normal zombie attacks take over.
-local GRAB_CHECK_MS = 500
-local GRAB_REACH = 1.2 -- tiles from the rider
+-- Zombies: the game does not let a zombie reach a player this high up, so
+-- the mod does it. While the truck is stopped or slow, a zombie on the ground
+-- right next to the rider (sitting or standing):
+--   attacks about every 1.5 s, like through an open car window: half the
+--   swings land and the server applies a scratch, laceration or bite to a
+--   body part it can reach (clothing protects, infection as usual);
+--   and now and then grabs the rider and drags them off the truck. They land
+--   on their back on that side, where normal zombie attacks take over.
+local ZOMBIE_CHECK_MS = 500
+local REACH_SITTING = 1.2  -- tiles from the rider
+local REACH_STANDING = 1.5 -- standing a bit further into the bed
 
 local function nearestSide(v, x, y)
 	local lx, ly = PP.getAreaWorldPos(v, PP.EXIT_AREA_LEFT)
@@ -288,18 +306,11 @@ local function nearestSide(v, x, y)
 	return dl <= dr and "left" or "right"
 end
 
-function R.zombieGrab(r, speed, now)
-	if not PP.option("ZombieGrab") then return false end
-	if speed > PP.option("ZombieGrabSpeed") then return false end
-	if now < (r.nextGrabCheck or 0) then return false end
-	r.nextGrabCheck = now + GRAB_CHECK_MS
-	if now - r.mountedAt < 1500 then return false end
-
-	local p, v = r.player, r.vehicle
+local function nearestZombie(p, v, reach)
 	local px, py = p:getX(), p:getY()
 	local gz = math.floor(v:getZ() + 0.1)
 	local cell = getCell()
-	local zombie, best = nil, GRAB_REACH
+	local zombie, best = nil, reach
 	for dx = -2, 2 do
 		for dy = -2, 2 do
 			local sq = cell:getGridSquare(math.floor(px) + dx, math.floor(py) + dy, gz)
@@ -307,7 +318,8 @@ function R.zombieGrab(r, speed, now)
 			if objs then
 				for i = 0, objs:size() - 1 do
 					local o = objs:get(i)
-					if instanceof(o, "IsoZombie") and not o:isDead() then
+					if instanceof(o, "IsoZombie") and not o:isDead()
+						and try(o, "isCrawling") ~= true and try(o, "isKnockedDown") ~= true then -- can't reach up
 						local d = math.sqrt((o:getX() - px) ^ 2 + (o:getY() - py) ^ 2)
 						if d <= best then zombie, best = o, d end
 					end
@@ -315,15 +327,44 @@ function R.zombieGrab(r, speed, now)
 			end
 		end
 	end
+	return zombie, best
+end
+
+-- Returns true when the rider was dragged off.
+function R.zombieContact(r, speed, now)
+	local attacks, grabs = PP.option("ZombieAttack"), PP.option("ZombieGrab")
+	if not attacks and not grabs then return false end
+	if speed > PP.option("ZombieGrabSpeed") then return false end
+	if now < (r.nextZombieCheck or 0) then return false end
+	r.nextZombieCheck = now + ZOMBIE_CHECK_MS
+	if now - r.mountedAt < 1500 then return false end
+
+	local p, v = r.player, r.vehicle
+	local zombie, dist = nearestZombie(p, v, r.standing and REACH_STANDING or REACH_SITTING)
 	if not zombie then return false end
+	try(zombie, "faceThisObject", p)
+
+	if not r.loggedZombie then
+		r.loggedZombie = true
+		PP.log(string.format("zombie in reach: %.2f tiles, standing=%s, zombie target is rider=%s",
+			dist, tostring(r.standing), tostring(try(zombie, "getTarget") == p)))
+	end
 
 	-- ZombieGrabChance is "% per second"; we check twice a second.
-	if ZombRand(200) >= PP.option("ZombieGrabChance") then return false end
+	if grabs and ZombRand(200) < PP.option("ZombieGrabChance") then
+		PP.log("dragged off the bed by a zombie")
+		R.dismount(p, nearestSide(v, zombie:getX(), zombie:getY()), true, true)
+		return true
+	end
 
-	PP.log("dragged off the bed by a zombie at " .. string.format("%.2f", best) .. " tiles")
-	R.dismount(p, nearestSide(v, zombie:getX(), zombie:getY()), true, true)
-	try(zombie, "faceThisObject", p)
-	return true
+	if attacks and now >= (r.nextZombieAttack or 0) then
+		r.nextZombieAttack = now + 1200 + ZombRand(600)
+		if ZombRand(2) == 0 then
+			PP.requestZombieHit(p, r.standing)
+			try(p, "playSound", "ZombieScratch")
+		end
+	end
+	return false
 end
 
 local function update(p)
@@ -368,7 +409,7 @@ local function update(p)
 	end
 
 	local speed = math.abs(v:getCurrentSpeedKmHour())
-	if R.zombieGrab(r, speed, now) then return end
+	if R.zombieContact(r, speed, now) then return end
 	local drop = r.lastSpeed - speed
 	r.n = (r.n or 0) + 1
 	if r.n % 120 == 1 then
@@ -421,19 +462,32 @@ end)
 -- Right-click menu while riding
 ---------------------------------------------------------------------------
 
+-- Options for a rider: { text, iconName, func, arg1, arg2, arg3 }.
+-- Used by the right-click menu below and the V radial menu (PP_Menu.lua).
+function R.menuOptions(p)
+	local r = R.get(p)
+	if not r then return {} end
+	local v = r.vehicle
+	local moving = math.abs(v:getCurrentSpeedKmHour()) > 3
+	local options = {}
+	local leftKey = moving and "ContextMenu_PP_JumpOutLeft" or "ContextMenu_PP_HopOutLeft"
+	local rightKey = moving and "ContextMenu_PP_JumpOutRight" or "ContextMenu_PP_HopOutRight"
+	table.insert(options, { PP.text(leftKey), "hopout_left", R.dismount, p, "left", false })
+	table.insert(options, { PP.text(rightKey), "hopout_right", R.dismount, p, "right", false })
+	table.insert(options, { PP.text("ContextMenu_PP_MoveOtherSide"), "switch_bed", R.moveOtherSide, p })
+	if PP.crawl then
+		for _, opt in ipairs(PP.crawl.optionsFromBed(p, v)) do table.insert(options, opt) end
+	end
+	return options
+end
+
 local function onFillMenu(playerNum, context, worldobjects, test)
 	if test then return true end
 	local p = getSpecificPlayer(playerNum)
-	local r = R.get(p)
-	if not r then return end
-	local v = r.vehicle
-	local moving = math.abs(v:getCurrentSpeedKmHour()) > 3
-
-	context:addOption(PP.text("ContextMenu_PP_MoveOtherSide"), p, R.moveOtherSide)
-	local leftKey = moving and "ContextMenu_PP_JumpOutLeft" or "ContextMenu_PP_HopOutLeft"
-	local rightKey = moving and "ContextMenu_PP_JumpOutRight" or "ContextMenu_PP_HopOutRight"
-	context:addOption(PP.text(leftKey), p, R.dismount, "left", false)
-	context:addOption(PP.text(rightKey), p, R.dismount, "right", false)
+	if not R.get(p) then return end
+	for _, opt in ipairs(R.menuOptions(p)) do
+		context:addOption(opt[1], opt[4], opt[3], opt[5], opt[6])
+	end
 end
 Events.OnFillWorldObjectContextMenu.Add(onFillMenu)
 
