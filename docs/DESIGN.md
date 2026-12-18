@@ -170,3 +170,16 @@ Still to verify:
 3. Aiming and firing work while held.
 4. Riding a moving truck looks smooth.
 5. In multiplayer, other players see the rider correctly and the server's anti-cheat accepts a player moving at truck speed.
+
+### 11a. Second v0.4.0 test (single player)
+
+- **Works:** climbing onto the wall, facing inward, standing up, aiming and firing. The log showed `falling=false`, so clearing the falling state works.
+- **Too low:** riders held at 0.060 (sitting) and 0.035 (standing) sank about half a metre into the bed. The heights are now 0.24 and 0.22 levels above the truck, with temporary `[Tuning] Raise/Lower` options in the riding menu to find the final values.
+
+### 11b. Multiplayer risks of on-foot riders (not yet tested)
+
+1. **Speed anti-cheat.** The server sees an on-foot player moving at truck speed. With `AntiCheatSpeed=2` (kick), which the user's local `servertest.ini` has, riders may get kicked. A server admin can set it to log only.
+2. **Jitter.** The rider's and the truck's positions are synced separately, so other players may see the rider lag behind at speed.
+3. **Zombies.** The rider is only a little above the ground, so zombies beside the truck can probably reach them.
+
+Fallback if (1) or (2) turn out bad: a speed switch. Above a sandbox speed the rider becomes a real, synced vehicle passenger (forward-facing, can't fire). Below it they are back on the wall. No animation trick can do this instead, because the game blocks passenger firing in its own code, not in the animation.

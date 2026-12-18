@@ -19,15 +19,18 @@ PickupPassengers = PickupPassengers or {}
 local PP = PickupPassengers
 local try = PP.try
 
--- Heights are in floor levels. Measured in game (42.23, Chevalier pickup):
--- the truck sits at 0.000 and the bed seat spot is 0.050 above it. A held
--- player at 0.05 looked like standing just above the bed floor.
+-- Heights are in floor levels above the truck. Measured in game (42.23,
+-- Chevalier pickup): the bed seat spot is 0.050 above the truck. Riders held
+-- at 0.060 (sitting) and 0.035 (standing) were about half a metre too low,
+-- sunk into the bed. One level is about 2.45 m, so +0.18 is about +0.45 m.
 local TUNE = {
-	sitLift    = 0.010, -- above the bed seat spot when sitting on the wall
-	standDrop  = 0.015, -- below the bed seat spot when standing in the bed
-	minAbove   = 0.010, -- never put a rider lower than this above the truck
-	standInset = 0.55,  -- standing spot: this fraction of the way to the wall
+	sitHeight   = 0.24, -- sitting on the wall
+	standHeight = 0.22, -- standing in the bed
+	minAbove    = 0.010, -- never lower than this above the truck
+	standInset  = 0.55,  -- standing spot: this fraction of the way to the wall
+	step        = 0.02,  -- [Tuning] menu step
 }
+PP.rideTune = TUNE
 
 local R = { riders = {} } -- [playerNum] = { vehicle, side, standing, ... }
 PP.ride = R
@@ -126,7 +129,8 @@ local function targetFor(r)
 	if not ox then return nil end
 	if r.standing then ox = ox * TUNE.standInset end
 	local x, y, z = toWorld(v, ox, oy, oz)
-	if r.standing then z = z - TUNE.standDrop else z = z + TUNE.sitLift end
+	-- the wall spot is 0.050 above the truck; keep the truck's tilt
+	z = z - 0.050 + (r.standing and TUNE.standHeight or TUNE.sitHeight)
 	local minZ = v:getZ() + TUNE.minAbove
 	if z < minZ then z = minZ end
 	local cx, cy = toWorld(v, 0, oy, oz)
@@ -229,6 +233,16 @@ function R.dismount(p, side, forced)
 		try(p, "setVariable", "BumpFallType", "pushedFront")
 		PP.requestLandingHurt(p, speed)
 	end
+end
+
+function R.tune(p, key, delta)
+	TUNE[key] = math.floor((TUNE[key] + delta) * 1000 + 0.5) / 1000
+	PP.log("tuning: " .. key .. " = " .. tostring(TUNE[key]))
+	if HaloTextHelper and HaloTextHelper.addText then
+		pcall(HaloTextHelper.addText, p, key .. " = " .. tostring(TUNE[key]))
+	end
+	local r = R.get(p)
+	if r then hold(r) end
 end
 
 function R.moveOtherSide(p)
@@ -349,6 +363,10 @@ local function onFillMenu(playerNum, context, worldobjects, test)
 	local rightKey = moving and "ContextMenu_PP_JumpOutRight" or "ContextMenu_PP_HopOutRight"
 	context:addOption(PP.text(leftKey), p, R.dismount, "left", false)
 	context:addOption(PP.text(rightKey), p, R.dismount, "right", false)
+	-- Temporary: find the right height in game, then it gets built in.
+	local key = r.standing and "standHeight" or "sitHeight"
+	context:addOption(string.format("[Tuning] Raise (now %.2f)", TUNE[key]), p, R.tune, key, TUNE.step)
+	context:addOption(string.format("[Tuning] Lower (now %.2f)", TUNE[key]), p, R.tune, key, -TUNE.step)
 end
 Events.OnFillWorldObjectContextMenu.Add(onFillMenu)
 
