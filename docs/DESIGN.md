@@ -193,3 +193,9 @@ Fallback if (1) or (2) turn out bad: a speed switch. Above a sandbox speed the r
   Both are undone when sitting or getting off.
 - **Interact key (E):** sits you down when standing, and hops you off when sitting. This works even if the right-click menu can't open while aiming.
 - **Zombies:** they could not attack or grab the rider sitting on the wall. Not decided yet whether that is wanted.
+
+### 11d. Release preparation
+
+- **Aim to stand, release to sit**, like Rideable Truckbed. The Stand up / Sit menu options and the forced aiming are removed. The aim button is also read directly (right mouse or the Aim key held for 200 ms), in case the game ignores aiming while the rider sits with movement locked. Letting go for 400 ms sits you back down. Shoving stays off while standing.
+- **Zombie grabs.** The game does not let a zombie reach a rider at bed height (seen in the third test). So twice a second, while the truck is at or below *Max speed for zombie grabs*, the mod looks for a zombie within 1.2 tiles of the rider. With *Zombie grab chance* (% per second) that zombie drags the rider off: they land knocked down on the side nearest the zombie, and normal zombie attacks take over. There are three sandbox options for this.
+- **E** always hops you off.

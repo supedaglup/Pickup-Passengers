@@ -53,3 +53,31 @@ option PickupPassengers.ThrownOnCrash
 	page = PickupPassengers,
 	translation = PP_ThrownOnCrash,
 }
+
+option PickupPassengers.ZombieGrab
+{
+	type = boolean,
+	default = true,
+	page = PickupPassengers,
+	translation = PP_ZombieGrab,
+}
+
+option PickupPassengers.ZombieGrabSpeed
+{
+	type = integer,
+	min = 0,
+	max = 60,
+	default = 8,
+	page = PickupPassengers,
+	translation = PP_ZombieGrabSpeed,
+}
+
+option PickupPassengers.ZombieGrabChance
+{
+	type = integer,
+	min = 1,
+	max = 100,
+	default = 40,
+	page = PickupPassengers,
+	translation = PP_ZombieGrabChance,
+}

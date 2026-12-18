@@ -11,5 +11,11 @@
     "Sandbox_PP_CrashThreshold": "Crash sensitivity (km/h lost per frame)",
     "Sandbox_PP_CrashThreshold_tooltip": "A sudden speed drop of at least this much counts as a crash and always knocks a standing rider down. Lower = more sensitive. Hitting a single zombie usually stays below this.",
     "Sandbox_PP_ThrownOnCrash": "Hard crashes throw standing riders out",
-    "Sandbox_PP_ThrownOnCrash_tooltip": "If a standing rider is in a crash at 30 km/h or more, they are thrown out of the truck bed and get scrapes."
+    "Sandbox_PP_ThrownOnCrash_tooltip": "If a standing rider is in a crash at 30 km/h or more, they are thrown out of the truck bed and get scrapes.",
+    "Sandbox_PP_ZombieGrab": "Zombies can drag riders off",
+    "Sandbox_PP_ZombieGrab_tooltip": "Zombies cannot reach someone up on a truck bed, so instead a zombie right next to a rider can grab them and drag them off the truck onto the ground, while the truck is stopped or slow.",
+    "Sandbox_PP_ZombieGrabSpeed": "Max speed for zombie grabs (km/h)",
+    "Sandbox_PP_ZombieGrabSpeed_tooltip": "Zombies can only drag riders off while the truck goes this fast or slower.",
+    "Sandbox_PP_ZombieGrabChance": "Zombie grab chance (% per second)",
+    "Sandbox_PP_ZombieGrabChance_tooltip": "Chance each second that a zombie right next to a rider drags them off."
 }

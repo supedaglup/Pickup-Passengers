@@ -52,6 +52,9 @@ PP.DEFAULTS = {
 	StumbleSpeed            = 25,
 	CrashThreshold          = 12,
 	ThrownOnCrash           = false,
+	ZombieGrab              = true,
+	ZombieGrabSpeed         = 8,
+	ZombieGrabChance        = 40,
 }
 
 function PP.option(name)
@@ -196,9 +199,8 @@ PP.TEXT = {
 	ContextMenu_PP_JumpOutRight    = "Jump out! (right side)",
 	ContextMenu_PP_MoveOtherSide   = "Move to other side of bed",
 	ContextMenu_PP_ExitTailgate    = "Climb out (tailgate)",
-	ContextMenu_PP_StandUp         = "Stand up",
-	ContextMenu_PP_SitOnWall       = "Sit on the bed wall",
 	IGUI_PP_SideTaken              = "Someone is already there",
+	IGUI_PP_GrabbedByZombie        = "Dragged off the truck!",
 	IGUI_PP_LostFooting            = "Lost footing!",
 	IGUI_PP_ThrownOut              = "Thrown from the truck!",
 	IGUI_PP_BedBlocked             = "Tailgate blocked",

@@ -8,9 +8,12 @@
 
 	  Sitting:  on the left or right bed wall, facing inward, using the game's
 	            own chair animation (see AnimSets/player/idle/PP_BedWallSit.xml).
-	  Standing: in the bed; aim and fire like on foot. Aiming while sitting
-	            stands you up. Standing in a moving truck can cost your footing.
+	  Standing: hold aim and you stand up in the bed to shoot; let go and you
+	            sit back down. Standing in a moving truck can cost your footing.
 	  Leaving:  hop out over the left or right side (or jump out while moving).
+	  Zombies:  the game will not let a zombie reach someone this high, so when
+	            the truck is stopped or slow a zombie right at your side of the
+	            bed can grab you and drag you off (sandbox options).
 
 	Heights and spots are tuned in TUNE below.
 ]]
@@ -149,14 +152,8 @@ local function hold(r)
 	return true
 end
 
--- Standing in the bed: no shoving or stomping (a zombie on the ground is out
--- of reach from up here), and with a gun in hand you stay aimed, so a click
--- always fires. Same calls the game uses in its tutorial and for fishing.
-local function holdingGun(p)
-	local w = p:getPrimaryHandItem()
-	return w ~= nil and instanceof(w, "HandWeapon") and w:isRanged()
-end
-
+-- Standing in the bed: no shoving or stomping, because a zombie on the
+-- ground is out of reach from up here (the game's tutorial uses this call).
 local function setShove(p, allowed)
 	try(p, "setAuthorizeShoveStomp", allowed)
 end
@@ -168,11 +165,6 @@ function R.setStanding(p, standing)
 	setSitVars(p, not r.standing)
 	try(p, "setIgnoreMovement", not r.standing)
 	setShove(p, not r.standing)
-	if not r.standing then
-		-- lower the gun, and do not stand straight back up from the aim
-		try(p, "setIsAiming", false)
-		r.noStandUntil = math.max(r.noStandUntil or 0, getTimestampMs() + 800)
-	end
 	hold(r)
 end
 
@@ -196,8 +188,9 @@ function R.mount(p, v, side)
 	PP.log("riding on the " .. side .. " bed wall of " .. tostring(v:getScript():getFullName()))
 end
 
--- Leave the bed over a side ("left"/"right"); forced = thrown out.
-function R.dismount(p, side, forced)
+-- Leave the bed over a side ("left"/"right"); forced = thrown or dragged
+-- out; knockDown = land on the ground (dragged off by a zombie).
+function R.dismount(p, side, forced, knockDown)
 	local r = R.get(p)
 	if not r then return end
 	local v = r.vehicle
@@ -245,7 +238,12 @@ function R.dismount(p, side, forced)
 		if x then placeAt(p, x, y, groundZ) end
 	end
 
-	if speed >= 5 then
+	if knockDown then
+		try(p, "setBumpType", "stagger")
+		try(p, "setVariable", "BumpDone", false)
+		try(p, "setVariable", "BumpFall", true)
+		try(p, "setVariable", "BumpFallType", "pushedBehind")
+	elseif speed >= 5 then
 		try(p, "setBumpType", "stagger")
 		try(p, "setVariable", "BumpDone", false)
 		try(p, "setVariable", "BumpFall", speed >= 20)
@@ -280,6 +278,61 @@ local function loseFooting(r, severe)
 	PP.requestEnduranceLoss(p, severe and 0.10 or 0.03)
 end
 
+-- Zombies: the game does not let a zombie reach a player this high, so a
+-- zombie right at the rider's side of the bed can drag them off instead,
+-- while the truck is stopped or slow. The rider lands on the ground on that
+-- side (knocked down), where normal zombie attacks take over.
+local GRAB_CHECK_MS = 500
+local GRAB_REACH = 1.2 -- tiles from the rider
+
+local function nearestSide(v, x, y)
+	local lx, ly = PP.getAreaWorldPos(v, PP.EXIT_AREA_LEFT)
+	local rx, ry = PP.getAreaWorldPos(v, PP.EXIT_AREA_RIGHT)
+	if not lx or not rx then return "left" end
+	local dl = (lx - x) ^ 2 + (ly - y) ^ 2
+	local dr = (rx - x) ^ 2 + (ry - y) ^ 2
+	return dl <= dr and "left" or "right"
+end
+
+function R.zombieGrab(r, speed, now)
+	if not PP.option("ZombieGrab") then return false end
+	if speed > PP.option("ZombieGrabSpeed") then return false end
+	if now < (r.nextGrabCheck or 0) then return false end
+	r.nextGrabCheck = now + GRAB_CHECK_MS
+	if now - r.mountedAt < 1500 then return false end
+
+	local p, v = r.player, r.vehicle
+	local px, py = p:getX(), p:getY()
+	local gz = math.floor(v:getZ() + 0.1)
+	local cell = getCell()
+	local zombie, best = nil, GRAB_REACH
+	for dx = -2, 2 do
+		for dy = -2, 2 do
+			local sq = cell:getGridSquare(math.floor(px) + dx, math.floor(py) + dy, gz)
+			local objs = sq and sq:getMovingObjects()
+			if objs then
+				for i = 0, objs:size() - 1 do
+					local o = objs:get(i)
+					if instanceof(o, "IsoZombie") and not o:isDead() then
+						local d = math.sqrt((o:getX() - px) ^ 2 + (o:getY() - py) ^ 2)
+						if d <= best then zombie, best = o, d end
+					end
+				end
+			end
+		end
+	end
+	if not zombie then return false end
+
+	-- ZombieGrabChance is "% per second"; we check twice a second.
+	if ZombRand(200) >= PP.option("ZombieGrabChance") then return false end
+
+	PP.log("dragged off the bed by a zombie at " .. string.format("%.2f", best) .. " tiles")
+	PP.sayBad(p, "IGUI_PP_GrabbedByZombie")
+	R.dismount(p, nearestSide(v, zombie:getX(), zombie:getY()), true, true)
+	try(zombie, "faceThisObject", p)
+	return true
+end
+
 local function update(p)
 	local r = R.get(p)
 	if not r then return end
@@ -294,18 +347,35 @@ local function update(p)
 	end
 
 	local now = getTimestampMs()
-	-- Aiming while sitting stands you up (unless you just fell).
-	if not r.standing and p:isAiming() then
-		if now >= r.noStandUntil then R.setStanding(p, true) end
+	-- Aim to stand, let go to sit (like Rideable Truckbed). The aim button is
+	-- also read directly, in case the game ignores it while sitting; a short
+	-- right-click (the menu) does not count.
+	local aimHeld = p:isAiming() or isMouseButtonDown(1)
+		or isKeyDown(getCore():getKey("Aim"))
+	if aimHeld then
+		r.aimSince = r.aimSince or now
+		r.freeSince = nil
+	else
+		r.aimSince = nil
+		r.freeSince = r.freeSince or now
+	end
+	if not r.standing then
+		if aimHeld and now - r.aimSince >= 200 and now >= r.noStandUntil then
+			R.setStanding(p, true)
+		end
+	elseif not aimHeld and now - r.freeSince >= 400 then
+		R.setStanding(p, false)
 	end
 
 	if not hold(r) then R.dismount(p, r.side, true) return end
 	if r.standing then
 		setShove(p, false)
-		if holdingGun(p) and not p:isAiming() then try(p, "setIsAiming", true) end
+		-- still holding the aim button but the game has not started aiming
+		if aimHeld and not p:isAiming() then try(p, "setIsAiming", true) end
 	end
 
 	local speed = math.abs(v:getCurrentSpeedKmHour())
+	if R.zombieGrab(r, speed, now) then return end
 	local drop = r.lastSpeed - speed
 	r.n = (r.n or 0) + 1
 	if r.n % 120 == 1 then
@@ -367,11 +437,6 @@ local function onFillMenu(playerNum, context, worldobjects, test)
 	local v = r.vehicle
 	local moving = math.abs(v:getCurrentSpeedKmHour()) > 3
 
-	if r.standing then
-		context:addOptionOnTop(PP.text("ContextMenu_PP_SitOnWall"), p, R.setStanding, false)
-	else
-		context:addOptionOnTop(PP.text("ContextMenu_PP_StandUp"), p, R.setStanding, true)
-	end
 	context:addOption(PP.text("ContextMenu_PP_MoveOtherSide"), p, R.moveOtherSide)
 	local leftKey = moving and "ContextMenu_PP_JumpOutLeft" or "ContextMenu_PP_HopOutLeft"
 	local rightKey = moving and "ContextMenu_PP_JumpOutRight" or "ContextMenu_PP_HopOutRight"
@@ -380,15 +445,15 @@ local function onFillMenu(playerNum, context, worldobjects, test)
 end
 Events.OnFillWorldObjectContextMenu.Add(onFillMenu)
 
--- Safety net that never needs the right-click menu: the interact key (E by
--- default) sits you down when standing, and hops you off when sitting.
+-- The interact key (E by default) hops you off over your side, so getting
+-- off never depends on the right-click menu.
 Events.OnKeyPressed.Add(function(key)
 	local p = getPlayer()
 	local r = R.get(p)
 	if not r then return end
 	if getTimestampMs() - r.mountedAt < 1000 then return end -- same press that climbed on
 	if key ~= getCore():getKey("Interact") then return end
-	if r.standing then R.setStanding(p, false) else R.dismount(p, r.side, false) end
+	R.dismount(p, r.side, false)
 end)
 
 ---------------------------------------------------------------------------
