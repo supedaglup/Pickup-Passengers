@@ -145,3 +145,25 @@ function PP.testBed(mode, side, height)
 	Events.OnTick.Add(hold)
 	log("started mode=" .. T.mode .. " side=" .. tostring(side) .. " height=" .. tostring(T.height))
 end
+
+-- Right-click menu entries, so the test needs no typing.
+local function onFillMenu(playerNum, context, worldobjects, test)
+	if test then return true end
+	local p = getSpecificPlayer(playerNum)
+	if not p or p:getVehicle() then return end
+	if T.on then
+		context:addOption("[TEST] Get down from truck bed", "stop", PP.testBed)
+		return
+	end
+	local v = p:getNearVehicle()
+	if not v and ISVehicleMenu.getVehicleToInteractWith then
+		v = ISVehicleMenu.getVehicleToInteractWith(p)
+	end
+	local info = v and PP.getInfo(v)
+	if not info or not info.hasBed then return end
+	context:addOption("[TEST] Stand in truck bed (free, can aim)", "stand", PP.testBed)
+	context:addOption("[TEST] Sit on LEFT bed wall, facing in", "sit", PP.testBed, "left")
+	context:addOption("[TEST] Sit on RIGHT bed wall, facing in", "sit", PP.testBed, "right")
+end
+Events.OnFillWorldObjectContextMenu.Add(onFillMenu)
+log("test tools loaded (right-click next to a pickup)")
