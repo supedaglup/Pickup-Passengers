@@ -11,11 +11,11 @@
     "Sandbox_PP_JumpFractureSpeed": "Fracture speed when jumping out (km/h)",
     "Sandbox_PP_JumpFractureSpeed_tooltip": "Jumping, being thrown or dragged out of a truck going at least this fast can break a bone: 20 % chance at this speed, 2 % more per km/h above it. Scrapes, cuts and damage grow with speed at any speed.",
     "Sandbox_PP_ZombieAttack": "Zombies can attack riders",
-    "Sandbox_PP_ZombieAttack_tooltip": "A zombie right next to a rider on a stopped or slow truck can scratch, cut or bite them, like through an open car window. Clothing protects as usual.",
+    "Sandbox_PP_ZombieAttack_tooltip": "Zombies next to a rider on a stopped or slow truck attack them like through an open car window: when a zombie swings, it can scratch, cut or bite a body part it can reach. Clothing protects as usual.",
     "Sandbox_PP_ZombieGrab": "Zombies can drag riders off",
     "Sandbox_PP_ZombieGrab_tooltip": "A zombie right next to a rider on a stopped or slow truck can now and then grab them and drag them off the truck. They land on their back beside it.",
     "Sandbox_PP_ZombieGrabSpeed": "Max truck speed for zombie attacks and grabs (km/h)",
     "Sandbox_PP_ZombieGrabSpeed_tooltip": "Zombies can only attack riders or drag them off while the truck goes this fast or slower.",
-    "Sandbox_PP_ZombieGrabChance": "Zombie grab chance (% per second)",
-    "Sandbox_PP_ZombieGrabChance_tooltip": "Chance each second that a zombie right next to a rider drags them off."
+    "Sandbox_PP_ZombieGrabChance": "Zombie grab chance (% per attack)",
+    "Sandbox_PP_ZombieGrabChance_tooltip": "Each time a zombie next to a rider attacks, the chance that it grabs them and drags them off the truck instead of just swinging at them."
 }

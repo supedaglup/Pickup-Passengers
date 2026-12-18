@@ -38,17 +38,18 @@ After a test, open `C:\Users\<you>\Zomboid\console.txt` and search for `PickupPa
 - [ ] **Jump out!** at 70+ km/h: fall, many scrapes and cuts, often a fracture (health panel).
 
 ## F. Zombies
-- [ ] Truck stopped, sitting on the wall, a zombie walks up to your side: it attacks every second or two. Some swings give scratches, cuts or bites (health panel), others miss or are stopped by clothing.
+- [ ] Truck stopped, sitting on the wall, a zombie walks up to your side: it swings at you, and only when it swings do you sometimes get a scratch, cut or bite (health panel). Clothing can stop it.
 - [ ] Same while standing and aiming in the bed.
-- [ ] Now and then it drags you off: you land **on your back** beside the truck.
+- [ ] Now and then a swing drags you off: you land **on your back** beside the truck.
 - [ ] Driving faster than 8 km/h past zombies: no attacks, no grabs.
-- [ ] Sandbox options "Zombies can attack riders" / "Zombies can drag riders off" off: no attacks / no grabs.
+- [ ] `console.txt` shows `zombie in reach: ... AttackOutcome=...`. If it also says `never started an attack; using a timer instead`, zombies don't swing at bed height and a timer stands in.
 
 ## F2. Rear window
-- [ ] Rear window intact: no crawl options.
-- [ ] Smash the rear window. On the bed, right-click or V: **Crawl into the cabin (Front Right)** takes about 4 s and puts you in that seat.
-- [ ] In the cabin, V menu: **Crawl into the truck bed (left/right)** puts you on that bed wall.
-- [ ] Works while the truck is moving.
+- [ ] On the bed, right-click or V: **Smash rear window** breaks it (bare hands: glass cut, as usual).
+- [ ] Then **Crawl into the cabin (Front Right)** takes about 4 s and puts you in that seat.
+- [ ] In the cabin, V menu: **Smash rear window** / **Crawl into the truck bed (left/right)**.
+- [ ] On the bed, picking a cabin seat in the game's own menu: crawls through if the window is broken, otherwise you climb off and walk to the door. Nothing hangs forever.
+- [ ] Works while the truck is moving (crawling; climbing off needs the truck stopped).
 
 ## G. Multiplayer (dedicated server, 2 players)
 - [ ] Player B climbs onto the bed; player A sees B sitting on the wall, facing inward.

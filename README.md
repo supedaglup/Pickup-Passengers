@@ -25,8 +25,8 @@ Spiritual successor to *Rideable Truckbed* (Build 41), rebuilt from scratch for 
 | Jump out | While moving, the menu offers **Jump out!** (left/right) at any speed. Everything grows with speed: stagger or fall, more scrapes, cuts above ~35 km/h, a chance of a deep wound above 60 km/h, extra damage, and from the *fracture speed* (default 50 km/h) a chance of a broken bone. |
 | Change sides | Right-click → **Move to other side of bed**. |
 | Losing footing | Standing in a moving truck above the *stumble speed* gives a small, speed-based chance each second to lose footing (×3 off-road). A crash (sudden speed drop) always knocks a standing rider down. Losing footing sits you down for 2.5 s and costs a little endurance. Optional: hard crashes throw standing riders out. Seated riders are safe. |
-| Zombies | While the truck is stopped or slow, a zombie right next to a rider (sitting or standing) attacks like through an open car window: scratches, cuts and bites on the body parts it can reach, with clothing protection and infection as usual. Now and then it grabs the rider and drags them off: they land on their back beside the truck. |
-| Rear window | If the pickup's rear window is smashed or removed, riders can **Crawl into the cabin** (a free seat), and people in the cabin can **Crawl into the truck bed** from the V menu. It takes about 4 seconds, longer than a normal seat switch. |
+| Zombies | While the truck is stopped or slow, zombies next to a rider (sitting or standing) go for them like through an open car window. Each real swing (the zombie's attack animation) can land a scratch, cut or bite on a body part it can reach, with clothing protection and infection as usual, or now and then grab the rider and drag them off onto their back. |
+| Rear window | From the bed or the cabin: **Smash rear window** (the game's own smash action). Once it is smashed or removed, riders can **Crawl into the cabin** (a free seat) and people in the cabin can **Crawl into the truck bed** from the V menu, about 4 s, also while moving. Picking a cabin seat in the game's own menus while on the bed does the same, or (window intact, truck stopped) climbs off and walks to the door. |
 | Modded trucks | Any pickup can get bed spots with a few script lines. See [docs/MODDED_TRUCKS.md](docs/MODDED_TRUCKS.md). |
 
 ### How it works (short)
@@ -53,7 +53,7 @@ Scrapes and endurance loss are applied by the server, which owns health in Build
 | Zombies can attack riders | on | Scratches, cuts and bites from a zombie right next to a rider |
 | Zombies can drag riders off | on | A zombie right next to a rider can pull them off the truck |
 | Max truck speed for zombie attacks and grabs (km/h) | 8 | Both only happen at this speed or slower |
-| Zombie grab chance (% per second) | 15 | Chance each second while a zombie is right next to the rider |
+| Zombie grab chance (% per attack) | 15 | Chance that a zombie's swing grabs the rider and drags them off |
 
 ---
 

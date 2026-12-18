@@ -145,8 +145,9 @@ local function hold(r)
 	if not x then return false end
 	local p = r.player
 	placeAt(p, x, y, z)
-	if not r.standing then
-		-- face the middle of the bed (a point just past the centre line)
+	-- Face the middle of the bed (a point just past the centre line), except
+	-- while doing something (smashing the rear window turns you to the truck).
+	if not r.standing and not ISTimedActionQueue.isPlayerDoingAction(p) then
 		p:faceLocationF(cx + (cx - x), cy + (cy - y))
 	end
 	return true
@@ -285,15 +286,19 @@ local function loseFooting(r, severe)
 	PP.requestEnduranceLoss(p, severe and 0.10 or 0.03)
 end
 
--- Zombies: the game does not let a zombie reach a player this high up, so
--- the mod does it. While the truck is stopped or slow, a zombie on the ground
--- right next to the rider (sitting or standing):
---   attacks about every 1.5 s, like through an open car window: half the
---   swings land and the server applies a scratch, laceration or bite to a
---   body part it can reach (clothing protects, infection as usual);
---   and now and then grabs the rider and drags them off the truck. They land
---   on their back on that side, where normal zombie attacks take over.
-local ZOMBIE_CHECK_MS = 500
+-- Zombies: the game never lets a zombie's attack connect with a player this
+-- high up, so the mod does it, tied to the zombies' real swings. While the
+-- truck is stopped or slow, every zombie on the ground next to the rider
+-- (sitting or standing) is made to target them. Each time one starts an
+-- attack (its animation sets AttackOutcome to "start"), about 0.4 s later
+-- that swing either grabs the rider (ZombieGrabChance % per swing) and drags
+-- them off onto their back, or has a 50 % chance to land: the server then
+-- applies a scratch, laceration or bite to a body part it can reach, with
+-- clothing protection and infection as usual (PP_Core.lua).
+-- If a zombie never plays an attack next to the rider, a timer stands in
+-- (one swing about every 1.5 s) and the log says so.
+local SCAN_MS = 500
+local SWING_HIT_DELAY = 400
 local REACH_SITTING = 1.2  -- tiles from the rider
 local REACH_STANDING = 1.5 -- standing a bit further into the bed
 
@@ -306,11 +311,19 @@ local function nearestSide(v, x, y)
 	return dl <= dr and "left" or "right"
 end
 
-local function nearestZombie(p, v, reach)
+local function canReach(z)
+	return z and not z:isDead() and try(z, "isCrawling") ~= true and try(z, "isKnockedDown") ~= true
+end
+
+local function distTo(p, z)
+	return math.sqrt((z:getX() - p:getX()) ^ 2 + (z:getY() - p:getY()) ^ 2)
+end
+
+local function zombiesInReach(p, v, reach)
 	local px, py = p:getX(), p:getY()
 	local gz = math.floor(v:getZ() + 0.1)
 	local cell = getCell()
-	local zombie, best = nil, reach
+	local found = {}
 	for dx = -2, 2 do
 		for dy = -2, 2 do
 			local sq = cell:getGridSquare(math.floor(px) + dx, math.floor(py) + dy, gz)
@@ -318,52 +331,99 @@ local function nearestZombie(p, v, reach)
 			if objs then
 				for i = 0, objs:size() - 1 do
 					local o = objs:get(i)
-					if instanceof(o, "IsoZombie") and not o:isDead()
-						and try(o, "isCrawling") ~= true and try(o, "isKnockedDown") ~= true then -- can't reach up
-						local d = math.sqrt((o:getX() - px) ^ 2 + (o:getY() - py) ^ 2)
-						if d <= best then zombie, best = o, d end
+					if instanceof(o, "IsoZombie") and canReach(o) and distTo(p, o) <= reach then
+						table.insert(found, o)
 					end
 				end
 			end
 		end
 	end
-	return zombie, best
+	return found
+end
+
+-- One zombie swing has come down on the rider. Returns true if dragged off.
+local function swingLands(r, z)
+	local p, v = r.player, r.vehicle
+	if PP.option("ZombieGrab") and ZombRand(100) < PP.option("ZombieGrabChance") then
+		PP.log("dragged off the bed by a zombie")
+		R.dismount(p, nearestSide(v, z:getX(), z:getY()), true, true)
+		return true
+	end
+	if PP.option("ZombieAttack") and ZombRand(2) == 0 then
+		PP.requestZombieHit(p, r.standing)
+		try(p, "playSound", "ZombieScratch")
+	end
+	return false
 end
 
 -- Returns true when the rider was dragged off.
 function R.zombieContact(r, speed, now)
-	local attacks, grabs = PP.option("ZombieAttack"), PP.option("ZombieGrab")
-	if not attacks and not grabs then return false end
-	if speed > PP.option("ZombieGrabSpeed") then return false end
-	if now < (r.nextZombieCheck or 0) then return false end
-	r.nextZombieCheck = now + ZOMBIE_CHECK_MS
-	if now - r.mountedAt < 1500 then return false end
-
+	if not PP.option("ZombieAttack") and not PP.option("ZombieGrab") then return false end
 	local p, v = r.player, r.vehicle
-	local zombie, dist = nearestZombie(p, v, r.standing and REACH_STANDING or REACH_SITTING)
-	if not zombie then return false end
-	try(zombie, "faceThisObject", p)
-
-	if not r.loggedZombie then
-		r.loggedZombie = true
-		PP.log(string.format("zombie in reach: %.2f tiles, standing=%s, zombie target is rider=%s",
-			dist, tostring(r.standing), tostring(try(zombie, "getTarget") == p)))
+	if speed > PP.option("ZombieGrabSpeed") or now - r.mountedAt < 1500 then
+		r.near, r.pending = nil, nil
+		return false
 	end
+	local reach = r.standing and REACH_STANDING or REACH_SITTING
 
-	-- ZombieGrabChance is "% per second"; we check twice a second.
-	if grabs and ZombRand(200) < PP.option("ZombieGrabChance") then
-		PP.log("dragged off the bed by a zombie")
-		R.dismount(p, nearestSide(v, zombie:getX(), zombie:getY()), true, true)
-		return true
-	end
-
-	if attacks and now >= (r.nextZombieAttack or 0) then
-		r.nextZombieAttack = now + 1200 + ZombRand(600)
-		if ZombRand(2) == 0 then
-			PP.requestZombieHit(p, r.standing)
-			try(p, "playSound", "ZombieScratch")
+	-- Every half second: who is close enough, and make them go for the rider.
+	if now >= (r.nextScan or 0) then
+		r.nextScan = now + SCAN_MS
+		r.near = zombiesInReach(p, v, reach)
+		local last = r.lastOutcome or {}
+		r.lastOutcome = {}
+		for _, z in ipairs(r.near) do
+			r.lastOutcome[z] = last[z]
+			if try(z, "getTarget") ~= p then try(z, "setTarget", p) end
+		end
+		if #r.near > 0 then
+			r.zombieSince = r.zombieSince or now
+			if not r.loggedZombie then
+				r.loggedZombie = true
+				PP.log(string.format("zombie in reach: %.2f tiles, standing=%s, AttackOutcome=%s",
+					distTo(p, r.near[1]), tostring(r.standing),
+					tostring(try(r.near[1], "getVariableString", "AttackOutcome"))))
+			end
+		else
+			r.zombieSince = nil
 		end
 	end
+	if not r.near or #r.near == 0 then return false end
+
+	-- Every frame: did one of them just start a swing?
+	r.pending = r.pending or {}
+	for _, z in ipairs(r.near) do
+		local outcome = try(z, "getVariableString", "AttackOutcome")
+		if outcome == "start" and r.lastOutcome[z] ~= "start" then
+			r.seenSwing = true
+			table.insert(r.pending, { z = z, at = now + SWING_HIT_DELAY })
+		end
+		r.lastOutcome[z] = outcome
+	end
+
+	-- No attack animation seen at all: stand in with a timer.
+	if not r.seenSwing and r.zombieSince and now - r.zombieSince > 4000
+		and now >= (r.nextTimerSwing or 0) then
+		if not r.loggedTimer then
+			r.loggedTimer = true
+			PP.log("zombies next to the rider never started an attack; using a timer instead")
+		end
+		r.nextTimerSwing = now + 1200 + ZombRand(600)
+		table.insert(r.pending, { z = r.near[1], at = now })
+	end
+
+	-- Swings coming down now
+	local keep = {}
+	for _, s in ipairs(r.pending) do
+		if now >= s.at then
+			if canReach(s.z) and distTo(p, s.z) <= reach + 0.3 then
+				if swingLands(r, s.z) then return true end
+			end
+		else
+			table.insert(keep, s)
+		end
+	end
+	r.pending = keep
 	return false
 end
 
@@ -402,6 +462,10 @@ local function update(p)
 	end
 
 	if not hold(r) then R.dismount(p, r.side, true) return end
+	-- Movement is locked while sitting, except during an action (it may need
+	-- to turn you, e.g. to smash the rear window). The hold keeps you in place.
+	local busy = ISTimedActionQueue.isPlayerDoingAction(p)
+	if not r.standing then try(p, "setIgnoreMovement", not busy) end
 	if r.standing then
 		setShove(p, false)
 		-- still holding the aim button but the game has not started aiming
@@ -539,3 +603,21 @@ function R.walkAndMount(p, v, side)
 end
 
 PP.log("bed ride (sit on wall / stand) loaded")
+
+---------------------------------------------------------------------------
+-- The game's "walk there first" actions (to a seat, a window, a container)
+-- can never arrive while the mod holds a rider on the bed, so they would run
+-- forever. Cancel them for riders; the mod's own options cover the bed.
+---------------------------------------------------------------------------
+local function cancelForRiders(actionClass)
+	if not actionClass or not actionClass.isValid then return end
+	local orig = actionClass.isValid
+	actionClass.isValid = function(self)
+		if self.character and R.isRiding(self.character) then return false end
+		return orig(self)
+	end
+end
+Events.OnGameStart.Add(function()
+	cancelForRiders(ISPathFindAction)
+	cancelForRiders(ISWalkToTimedAction)
+end)

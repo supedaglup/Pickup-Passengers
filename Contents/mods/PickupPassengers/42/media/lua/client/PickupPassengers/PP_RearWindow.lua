@@ -33,6 +33,23 @@ function C.rearWindowOpen(v)
 	return false
 end
 
+-- The rear window is there and can still be smashed.
+function C.rearWindowPart(v)
+	local part = try(v, "getPartById", "WindshieldRear")
+	if not part or not part:getInventoryItem() then return nil end
+	local w = try(part, "getWindow")
+	if not w or try(w, "isDestroyed") == true or try(w, "isHittable") == false then return nil end
+	return part
+end
+
+-- Uses the game's own smash action (glass cuts without a weapon, as usual).
+function C.smashRearWindow(p, v)
+	local radial = getPlayerRadialMenu(p:getPlayerNum())
+	if radial and radial:isReallyVisible() then radial:undisplay() end
+	local part = C.rearWindowPart(v)
+	if part then ISTimedActionQueue.add(ISSmashVehicleWindow:new(p, part)) end
+end
+
 local function seatName(v, seat)
 	local passenger = try(v:getScript(), "getPassenger", seat)
 	local id = try(passenger, "getId") or tostring(seat)
@@ -144,6 +161,9 @@ end
 -- For a rider on the bed (right-click and V menus, see PP_BedRide.lua)
 function C.optionsFromBed(p, v)
 	local options = {}
+	if C.rearWindowPart(v) then
+		table.insert(options, { PP.text("ContextMenu_PP_SmashRearWindow"), "switch_bed", C.smashRearWindow, p, v })
+	end
 	if not C.rearWindowOpen(v) then return options end
 	for _, seat in ipairs(freeCabinSeats(v)) do
 		table.insert(options, { withName("ContextMenu_PP_CrawlToCabin", seatName(v, seat)),
@@ -156,11 +176,15 @@ end
 function C.optionsFromCabin(p)
 	local options = {}
 	local v = p:getVehicle()
-	if not v or not C.rearWindowOpen(v) then return options end
+	if not v then return options end
 	local info = PP.getInfo(v)
 	if not info or not info.hasBed then return options end
 	local seat = v:getSeat(p)
 	if info.isBed[seat] then return options end
+	if C.rearWindowPart(v) then
+		table.insert(options, { PP.text("ContextMenu_PP_SmashRearWindow"), "switch_bed", C.smashRearWindow, p, v })
+	end
+	if not C.rearWindowOpen(v) then return options end
 	for _, side in ipairs({ "left", "right" }) do
 		if not PP.ride.sideTaken(v, side, p) then
 			local key = (side == "left") and "ContextMenu_PP_CrawlToBedLeft" or "ContextMenu_PP_CrawlToBedRight"

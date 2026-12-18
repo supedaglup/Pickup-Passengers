@@ -11,6 +11,7 @@
     "ContextMenu_PP_ExitTailgate": "Climb out (tailgate)",
     "ContextMenu_PP_CrawlToCabin": "Crawl into the cabin (%1)",
     "ContextMenu_PP_CrawlToBedLeft": "Crawl into the truck bed (left)",
-    "ContextMenu_PP_CrawlToBedRight": "Crawl into the truck bed (right)"
+    "ContextMenu_PP_CrawlToBedRight": "Crawl into the truck bed (right)",
+    "ContextMenu_PP_SmashRearWindow": "Smash rear window"
 
 }

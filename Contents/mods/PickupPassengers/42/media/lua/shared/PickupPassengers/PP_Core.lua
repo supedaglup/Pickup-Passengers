@@ -202,6 +202,7 @@ PP.TEXT = {
 	ContextMenu_PP_CrawlToCabin    = "Crawl into the cabin (%1)",
 	ContextMenu_PP_CrawlToBedLeft  = "Crawl into the truck bed (left)",
 	ContextMenu_PP_CrawlToBedRight = "Crawl into the truck bed (right)",
+	ContextMenu_PP_SmashRearWindow = "Smash rear window",
 	IGUI_PP_SideTaken              = "Someone is already there",
 	IGUI_PP_BedBlocked             = "Tailgate blocked",
 	IGUI_PP_TruckMoving            = "The truck is moving",

@@ -60,7 +60,38 @@ end
 -- Anything that would put a player into a bed SEAT (the vanilla seat
 -- window, V / "Enter vehicle") climbs onto the bed wall instead.
 local orig_processEnter = ISVehicleMenu.processEnter
+
+-- Someone riding on the bed picked a seat in the game's own menus (V, seat
+-- window). Walking there can't work while on the bed, so:
+--   other bed side   -> move over
+--   cabin seat       -> crawl through the rear window if it's broken;
+--                       otherwise climb off and walk to the door (stopped only)
+local function riderWantsSeat(playerObj, vehicle, seat)
+	local r = PP.ride.get(playerObj)
+	if PP.isBedSeat(vehicle, seat) then
+		if r.vehicle == vehicle and sideOfSeat(vehicle, seat) ~= r.side then
+			PP.ride.moveOtherSide(playerObj)
+		end
+		return
+	end
+	if r.vehicle == vehicle and PP.crawl.rearWindowOpen(vehicle) then
+		if not vehicle:isSeatOccupied(seat) then PP.crawl.crawlToCabin(playerObj, vehicle, seat) end
+		return
+	end
+	if math.abs(r.vehicle:getCurrentSpeedKmHour()) > 3 then
+		PP.sayBad(playerObj, "IGUI_PP_TruckMoving")
+		return
+	end
+	PP.ride.dismount(playerObj, r.side, false)
+	orig_processEnter(playerObj, vehicle, seat)
+end
+
 function ISVehicleMenu.processEnter(playerObj, vehicle, seat)
+	if playerObj and PP.ride.isRiding(playerObj) then
+		local ok, err = pcall(riderWantsSeat, playerObj, vehicle, seat)
+		if not ok then PP.log("seat choice while riding failed: " .. tostring(err)) end
+		return
+	end
 	local ok, isBed = pcall(PP.isBedSeat, vehicle, seat)
 	if ok and isBed then
 		PP.onRideInBed(playerObj, vehicle, seat)

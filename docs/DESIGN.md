@@ -225,3 +225,13 @@ Fallback if (1) or (2) turn out bad: a speed switch. Above a sandbox speed the r
   - Bed → cabin: `ISCrawlRearWindow` (200 ticks, about 4 s) stops riding, then uses `vehicle:enter`, `setCharacterPosition`, `transmitCharacterPosition`, like the game's enter action.
   - Cabin → bed: `vehicle:exit`, then the normal bed mount. The option is in the V radial menu.
 - The V radial menu now also lists the riding options (hop or jump out, other side, crawl into the cabin).
+
+### 11g. Real zombie swings, smashing the rear window, no endless actions
+
+- **Zombie attacks follow real swings.** Every half second the mod lists the zombies within reach of the rider (standing, not crawling or knocked down) and calls `setTarget(rider)` on them; the earlier log showed zombies did not target a standing rider. Every frame it reads each one's `AttackOutcome` animation variable. When that switches to `"start"`, a swing has begun. About 0.4 s later that swing either grabs the rider (`ZombieGrabChance`, now **% per attack**) or has a 50 % chance to land a wound (`PP.applyZombieHit` on the server). If no swing is seen within 4 s of a zombie being in reach, a timer (one swing per 1.2–1.8 s) stands in, and the log says so. The game's attack check itself never connects at bed height.
+- **Endless actions:** the game's walk-there-first actions (`ISPathFindAction`, `ISWalkToTimedAction`), used for entering a seat, smashing a window from outside or opening containers, could never arrive while a rider is held on the bed. They now cancel themselves for riders. While an action runs, the bed hold stops forcing the facing and unlocks movement, so an action that turns the player can finish.
+- **Seat choice while riding** (`ISVehicleMenu.processEnter`):
+  - the other bed side moves you over;
+  - a cabin seat crawls through a broken or missing rear window;
+  - otherwise, with the truck stopped, you climb off and the game walks you to the door.
+- **Smash rear window** from the bed (right-click or V) and from the cabin (V) queues the game's own `ISSmashVehicleWindow` on `WindshieldRear`.
