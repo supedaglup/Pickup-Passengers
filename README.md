@@ -12,7 +12,7 @@ Works on every vanilla pickup (all 29 variants):
 
 Spiritual successor to *Rideable Truckbed* (Build 41), rebuilt from scratch for Build 42. **No vanilla files are replaced**, so it stacks cleanly with other vehicle mods.
 
-> **Status: v0.5.3, in testing.** Tested in single player. Multiplayer is not tested yet (see "Multiplayer" below).
+> **Status: v0.5.4, in testing.** Tested in single player. Multiplayer is not tested yet (see "Multiplayer" below).
 
 ---
 

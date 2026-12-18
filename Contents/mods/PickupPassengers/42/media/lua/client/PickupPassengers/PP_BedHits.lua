@@ -38,6 +38,7 @@ local NEAR_BED = 0.75    -- swing point this close to a bed point hits the bed
 local MAX_FROM_BED = 2.5 -- attacker at most this far from the bed's middle
 
 local pending = {} -- [playerNum] = { v, x, y, at }
+H.pendingCount = 0
 local lastHit = {} -- [playerNum] = { target, at }
 
 local function dist2(ax, ay, bx, by)
@@ -109,6 +110,7 @@ local function onSwingHitPoint(p, weapon)
 	if not isClient() and not (IsoPlayer.getCoopPVP and IsoPlayer.getCoopPVP()) then return end
 	local v = bedHitBy(p, weapon)
 	if not v then return end
+	if not pending[p:getPlayerNum()] then H.pendingCount = H.pendingCount + 1 end
 	pending[p:getPlayerNum()] = { v = v, x = p:getX(), y = p:getY(), at = getTimestampMs() }
 end
 
@@ -133,6 +135,7 @@ local function resolve()
 	for num, s in pairs(pending) do
 		if now - s.at >= RESOLVE_MS then
 			pending[num] = nil
+			H.pendingCount = math.max(0, H.pendingCount - 1)
 			local p = getSpecificPlayer(num)
 			local h = lastHit[num]
 			local hitRider = false
@@ -194,7 +197,8 @@ end
 
 Events.OnWeaponSwingHitPoint.Add(function(p, weapon) safe("swing", onSwingHitPoint, p, weapon) end)
 Events.OnWeaponHitCharacter.Add(function(attacker, target) safe("hit", onHitCharacter, attacker, target) end)
-Events.OnTick.Add(function() if next(pending) then safe("resolve", resolve) end end)
+-- (Kahlua, the game's Lua, has no next(): keep a count instead.)
+Events.OnTick.Add(function() if H.pendingCount > 0 then safe("resolve", resolve) end end)
 Events.OnServerCommand.Add(function(module, command, args) safe("server", onServerCommand, module, command, args) end)
 
 PP.log("bed hits loaded")

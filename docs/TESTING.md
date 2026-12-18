@@ -1,4 +1,4 @@
-# In-game test checklist (v0.5.3)
+# In-game test checklist (v0.5.4)
 
 Test in single player first, then on the dedicated server with two players. Make sure the game is **not paused** when you right-click; the game opens no right-click menus while paused.
 
