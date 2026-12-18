@@ -61,7 +61,7 @@ Load order does not matter much: the seats are added when the world loads, after
 ## Repository layout
 
 ```
-Contents/mods/PickupPassengers/common/               <- required by B42 (empty apart from a note)
+Contents/mods/PickupPassengers/common/               <- required by B42 (only a note, uniquely named so it overrides nothing)
 Contents/mods/PickupPassengers/42/
   mod.info
   poster.png
