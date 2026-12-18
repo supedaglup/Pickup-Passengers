@@ -164,7 +164,7 @@ function R.mount(p, v, side)
 	ISTimedActionQueue.clear(p)
 	R.riders[p:getPlayerNum()] = {
 		player = p, vehicle = v, side = side, standing = false,
-		lastSpeed = 0, nextCheck = 0, noStandUntil = 0,
+		lastSpeed = 0, nextCheck = 0, noStandUntil = 0, mountedAt = getTimestampMs(),
 	}
 	try(p, "playSound", "VehicleChangeSeat")
 	R.setStanding(p, false)
@@ -347,6 +347,7 @@ Events.OnKeyPressed.Add(function(key)
 	local p = getPlayer()
 	local r = R.get(p)
 	if not r then return end
+	if getTimestampMs() - r.mountedAt < 1000 then return end -- same press that climbed on
 	if key == getCore():getKey("Interact") then R.dismount(p, r.side, false) end
 end)
 
