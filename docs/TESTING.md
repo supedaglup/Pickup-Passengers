@@ -28,13 +28,13 @@ After a test, open `C:\Users\<you>\Zomboid\console.txt` and search for `PickupPa
 ## D. Getting off
 - [ ] Right-click → **Hop out (left side)** / **(right side)**: you land beside the truck on that side.
 - [ ] **E** while riding hops you off.
-- [ ] Park with one side against a wall: hopping out that side lands you elsewhere and shows a message.
+- [ ] Park with one side against a wall: hopping out that side lands you on the other side or behind the tailgate.
 - [ ] **Move to other side of bed** moves you to the other wall.
 
 ## E. Riding a moving truck (needs a second player, or let the truck roll)
 - [ ] You stay on the bed and move smoothly with the truck.
 - [ ] Standing above 25 km/h, now and then you lose your footing and sit down (no pop-up text).
-- [ ] **Jump out!** while moving: stagger or fall, plus scrapes.
+- [ ] **Jump out!** while moving, also at high speed: it is always allowed, with a stagger or fall plus scrapes.
 
 ## F. Zombies
 - [ ] Truck stopped, a zombie walks up to your side: after a moment it drags you off and you land knocked down on that side (no pop-up text).

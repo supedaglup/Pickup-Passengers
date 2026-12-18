@@ -46,8 +46,6 @@ PP.try = try
 -- Sandbox option reader with defaults, so the mod still works if the
 -- sandbox file fails to load or an old save has no entry for an option.
 PP.DEFAULTS = {
-	AllowBailOutWhileMoving = true,
-	BailOutMaxSpeed         = 40,
 	StumbleEnabled          = true,
 	StumbleSpeed            = 25,
 	CrashThreshold          = 12,
@@ -200,10 +198,8 @@ PP.TEXT = {
 	ContextMenu_PP_MoveOtherSide   = "Move to other side of bed",
 	ContextMenu_PP_ExitTailgate    = "Climb out (tailgate)",
 	IGUI_PP_SideTaken              = "Someone is already there",
-	IGUI_PP_ThrownOut              = "Thrown from the truck!",
 	IGUI_PP_BedBlocked             = "Tailgate blocked",
-	IGUI_PP_SideBlocked            = "Side blocked, landed elsewhere",
-	IGUI_PP_TooFast                = "Too fast to jump!",
+	IGUI_PP_TruckMoving            = "The truck is moving",
 }
 
 function PP.text(key)

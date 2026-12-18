@@ -197,12 +197,8 @@ function R.dismount(p, side, forced, knockDown)
 	local speed = 0
 	if v and v:getScript() then speed = math.abs(v:getCurrentSpeedKmHour()) end
 
-	if not forced and speed > 3 then
-		if not PP.option("AllowBailOutWhileMoving") or speed > PP.option("BailOutMaxSpeed") then
-			PP.sayBad(p, "IGUI_PP_TooFast")
-			return
-		end
-	end
+	-- Jumping out is allowed at any speed; the landing hurts more the faster
+	-- the truck goes (see below).
 
 	R.riders[p:getPlayerNum()] = nil
 	setSitVars(p, false)
@@ -228,7 +224,6 @@ function R.dismount(p, side, forced, knockDown)
 			and not (fromSq and fromSq ~= sq and try(fromSq, "isBlockedTo", sq) == true)
 			and (try(sq, "getVehicleContainer") == nil or try(sq, "getVehicleContainer") == v) then
 			placeAt(p, x, y, groundZ)
-			if i > 1 and not forced then PP.sayBad(p, "IGUI_PP_SideBlocked") end
 			landed = true
 			break
 		end
@@ -387,7 +382,6 @@ local function update(p)
 	if drop >= PP.option("CrashThreshold") then
 		loseFooting(r, true)
 		if PP.option("ThrownOnCrash") and speed + drop >= 30 then
-			PP.sayBad(p, "IGUI_PP_ThrownOut")
 			R.dismount(p, ZombRand(2) == 1 and "right" or "left", true)
 		end
 		return
@@ -468,7 +462,7 @@ local function walkAndMount(p, v, side)
 	if R.isRiding(p) then return refuse(p, "already riding") end
 	if p:getVehicle() then return refuse(p, "player is inside a vehicle") end
 	local speed = math.abs(v:getCurrentSpeedKmHour())
-	if speed > 3 then return refuse(p, "truck is moving " .. tostring(speed), "IGUI_PP_TooFast") end
+	if speed > 3 then return refuse(p, "truck is moving " .. tostring(speed), "IGUI_PP_TruckMoving") end
 	if not wallOffset(v, side) then return refuse(p, "no bed seat found for side " .. tostring(side)) end
 	if R.sideTaken(v, side, p) then return refuse(p, "side taken", "IGUI_PP_SideTaken") end
 	local seat = seatFor(v, side)

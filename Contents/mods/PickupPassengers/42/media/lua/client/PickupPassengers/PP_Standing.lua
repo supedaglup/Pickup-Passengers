@@ -64,7 +64,6 @@ local function throwOut(playerObj)
 	-- Random side; the action falls back to the tailgate spot if it is blocked.
 	local side = "left"
 	if ZombRand(2) == 1 then side = "right" end
-	PP.sayBad(playerObj, "IGUI_PP_ThrownOut")
 	ISTimedActionQueue.clear(playerObj)
 	-- forced = true: a throw ignores the "stopped" and bail-out speed rules
 	ISTimedActionQueue.add(ISExitTruckBed:new(playerObj, side, false, true))

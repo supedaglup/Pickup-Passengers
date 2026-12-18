@@ -58,10 +58,8 @@ function ISExitTruckBed:isValid()
 	if self.forced then return true end
 	if isStopped(vehicle) then return true end
 
-	-- Moving: only allowed as a deliberate bail-out, within the speed limit
-	if not self.bailOut then return false end
-	if not PP.option("AllowBailOutWhileMoving") then return false end
-	return math.abs(vehicle:getCurrentSpeedKmHour()) <= PP.option("BailOutMaxSpeed")
+	-- Moving: allowed as a deliberate bail-out, at any speed
+	return self.bailOut == true
 end
 
 function ISExitTruckBed:waitToStart()
@@ -180,10 +178,7 @@ function ISExitTruckBed:perform()
 		vehicle:setCharacterPosition(character, seat, "outside")
 		character:PlayAnim("Idle")
 
-		local moved = moveToSide(character, vehicle, self.side, fromSq)
-		if not moved and self.side ~= "tail" and not self.quick then
-			PP.sayBad(character, "IGUI_PP_SideBlocked")
-		end
+		moveToSide(character, vehicle, self.side, fromSq)
 
 		triggerEvent("OnExitVehicle", character)
 		PP.try(vehicle, "updateHasExtendOffsetForExitEnd", character)

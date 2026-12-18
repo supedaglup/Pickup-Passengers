@@ -1,9 +1,5 @@
 {
     "Sandbox_PickupPassengers": "Pickup Passengers",
-    "Sandbox_PP_AllowBailOutWhileMoving": "Allow jumping out of a moving truck",
-    "Sandbox_PP_AllowBailOutWhileMoving_tooltip": "Truck bed riders can bail out over the side while the truck is moving. They stagger and get scrapes that scale with speed.",
-    "Sandbox_PP_BailOutMaxSpeed": "Max speed to jump out (km/h)",
-    "Sandbox_PP_BailOutMaxSpeed_tooltip": "Above this speed the jump-out option is not offered.",
     "Sandbox_PP_StumbleEnabled": "Standing riders can lose footing",
     "Sandbox_PP_StumbleEnabled_tooltip": "A rider standing up to shoot in a moving truck bed can lose their footing on bumps and crashes, which drops them back down for a moment.",
     "Sandbox_PP_StumbleSpeed": "Stumble speed (km/h)",

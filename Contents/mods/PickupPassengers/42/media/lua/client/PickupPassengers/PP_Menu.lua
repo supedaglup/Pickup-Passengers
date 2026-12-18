@@ -221,7 +221,7 @@ local function buildInsideOptions(playerObj)
 
 	local stopped = vehicleIsStopped(vehicle)
 	local speed = math.abs(vehicle:getCurrentSpeedKmHour())
-	local canBail = (not stopped) and PP.option("AllowBailOutWhileMoving") and speed <= PP.option("BailOutMaxSpeed")
+	local canBail = not stopped
 
 	local hasLeft = PP.getAreaWorldPos(vehicle, PP.EXIT_AREA_LEFT) ~= nil
 	local hasRight = PP.getAreaWorldPos(vehicle, PP.EXIT_AREA_RIGHT) ~= nil

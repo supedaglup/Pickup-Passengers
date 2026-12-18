@@ -199,3 +199,8 @@ Fallback if (1) or (2) turn out bad: a speed switch. Above a sandbox speed the r
 - **Aim to stand, release to sit**, like Rideable Truckbed. The Stand up / Sit menu options and the forced aiming are removed. The aim button is also read directly (right mouse or the Aim key held for 200 ms), in case the game ignores aiming while the rider sits with movement locked. Letting go for 400 ms sits you back down. Shoving stays off while standing.
 - **Zombie grabs.** The game does not let a zombie reach a rider at bed height (seen in the third test). So twice a second, while the truck is at or below *Max speed for zombie grabs*, the mod looks for a zombie within 1.2 tiles of the rider. With *Zombie grab chance* (% per second) that zombie drags the rider off: they land knocked down on the side nearest the zombie, and normal zombie attacks take over. There are three sandbox options for this.
 - **E** always hops you off.
+
+### 11e. Fewer pop-ups, no jump speed limit
+
+- Pop-up texts only appear when something the player tried is refused for a reason they can't see: "Tailgate blocked", "Someone is already there", and "The truck is moving" when trying to climb onto a moving truck. Being thrown out, losing footing, being dragged off, or landing on another side than chosen are visible, so they show no text.
+- Jumping out is allowed at any speed. The sandbox options "Allow jumping out of a moving truck" and "Max speed to jump out" are removed. The landing damage (stagger or fall, 0–3 scrapes, endurance above 20 km/h) is the price.

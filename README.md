@@ -22,7 +22,7 @@ Spiritual successor to *Rideable Truckbed* (Build 41), rebuilt from scratch for 
 | Sit on the wall | Riders sit on top of the bed wall facing the middle of the bed, using the game's own chair animation, and ride along with the truck. |
 | Stand and shoot | Hold aim (right mouse or the aim key) and you stand up in the bed; let go and you sit back down. While standing, a click fires instead of shoving (a shove can't reach the ground from up there). |
 | Get out | Right-click → **Hop out (left/right side)**, or press **E**. If that side is blocked you land on the other side or behind the tailgate. |
-| Jump out | While moving, the menu offers **Jump out!** (left/right), up to a sandbox speed limit. You stagger (fall above 20 km/h) and get 0–3 scrapes depending on speed. |
+| Jump out | While moving, the menu offers **Jump out!** (left/right) at any speed. The faster the truck, the harder the landing: you stagger (fall above 20 km/h) and get 0–3 scrapes depending on speed. |
 | Change sides | Right-click → **Move to other side of bed**. |
 | Losing footing | Standing in a moving truck above the *stumble speed* gives a small, speed-based chance each second to lose footing (×3 off-road). A crash (sudden speed drop) always knocks a standing rider down. Losing footing sits you down for 2.5 s and costs a little endurance. Optional: hard crashes throw standing riders out. Seated riders are safe. |
 | Zombies | Zombies can't reach up onto the bed, so a zombie right next to a rider can **drag them off the truck** while it is stopped or slow. The rider lands knocked down on that side. |
@@ -44,8 +44,6 @@ Scrapes and endurance loss are applied by the server, which owns health in Build
 
 | Option | Default | Meaning |
 |---|---|---|
-| Allow jumping out of a moving truck | on | Enables the **Jump out!** options |
-| Max speed to jump out (km/h) | 40 | Above this, jumping out is not offered |
 | Standing riders can lose footing | on | Enables the stumble system |
 | Stumble speed (km/h) | 25 | Standing is always safe below this |
 | Crash sensitivity (km/h lost per frame) | 12 | Speed drop that counts as a crash. One zombie hit stays below it |
