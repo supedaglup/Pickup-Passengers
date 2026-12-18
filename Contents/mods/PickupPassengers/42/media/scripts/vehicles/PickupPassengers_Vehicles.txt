@@ -1,14 +1,17 @@
 /*
 	Pickup Passengers - truck bed seats
 	=====================================
-	This file only DEFINES a template. It does not declare or replace any
-	vehicle. The Lua file PP_Vehicles.lua applies the template to each pickup
-	at load time with the engine's own script loader:
+	This file defines a template and re-opens each vanilla pickup with one
+	line, "template = PickupPassengers_TruckBed". It copies no vanilla content.
 
-	    getScriptManager():getVehicle("Base.PickUpTruck"):Load("PickUpTruck", "{ template! = PickupPassengers_TruckBed, }")
+	Why static and not from Lua: v0.2.0 added the template at runtime with
+	VehicleScript:Load. The first in-game test showed the game only finishes a
+	vehicle (links seat parts to seats, adds the mechanic number to item names,
+	scales positions to the model) while it loads the script files. Runtime
+	additions skip that, so the bed seats showed as "uninstalled".
 
-	which merges these blocks into the live vanilla vehicle (the same method
-	tsarslib and Standardized Vehicle Upgrades use in 42.23).
+	Re-opening a vehicle must ADD to it, not replace it. PP_Vehicles.lua checks
+	this on every start and logs the result (see docs/TESTING.md, section A).
 
 	What the template adds to a vehicle:
 	  - 2 passengers, TruckBedLeft / TruckBedRight (appended after the cabin
@@ -131,15 +134,15 @@ module Base
 		   passenger. Without one the engine reports the seat as "removed".
 		   These are hidden from the mechanics screen (category = nodisplay) so
 		   they cannot be pulled out and salvaged.
-		   No itemType here on purpose: vanilla writes "Base.NormalCarSeat" and
-		   the game adds the truck's mechanic type (NormalCarSeat2) only while it
-		   first loads the scripts. These parts are added later, so PP_Vehicles.lua
-		   sets the full item name per truck. The create hook gives new trucks
-		   their seat item, the init hook gives it to trucks already in a save. */
+		   itemType is written like vanilla: the game appends the truck's
+		   mechanic type while loading (NormalCarSeat2 on pickups). The create
+		   hook gives new trucks their seat item, the init hook gives it to
+		   trucks already in a save. */
 		part SeatTruckBedLeft
 		{
 			category = nodisplay,
 			area = TruckBedSeatLeft,
+			itemType = Base.NormalCarSeat,
 			container
 			{
 				seat = TruckBedLeft,
@@ -155,6 +158,7 @@ module Base
 		{
 			category = nodisplay,
 			area = TruckBedSeatRight,
+			itemType = Base.NormalCarSeat,
 			container
 			{
 				seat = TruckBedRight,
@@ -188,5 +192,152 @@ module Base
 		{
 			xywh = -0.7 -0.7824 0.4725 0.4725,
 		}
+	}
+
+	/* ---- The 29 drivable 42.23 pickups (Smashed/Burnt wrecks left out) ---- */
+	vehicle PickUpTruck
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpTruck_Camo
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpTruckMccoy
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpTruckJPLandscaping
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpTruckLightsRanger
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpTruckLightsFire
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpTruckLightsFossoil
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpTruckLightsAirport
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpTruckLightsAirportSecurity
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVan
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVan_Camo
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVanMccoy
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVanBrickingIt
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVanBuilder
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVanCallowayLandscaping
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVanHeltonMetalWorking
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVanKimbleKonstruction
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVanMarchRidgeConstruction
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVanMetalworker
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVanYingsWood
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVanWeldingbyCamille
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVanLightsCarpenter
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVanLightsFire
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVanLightsFossoil
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVanLightsKentuckyLumber
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVanLightsPolice
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVanLightsRanger
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVanLightsStatePolice
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+	vehicle PickUpVanLightsLouisvilleCounty
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
 	}
 }

@@ -334,4 +334,28 @@ function ISSwitchVehicleSeat:isValid()
 	return true
 end
 
+-- Debug helper: stand next to a truck, type PickupPassengers.diag() in the
+-- debug Lua console. Prints what the game knows about each seat to console.txt.
+function PP.diag()
+	local p = getPlayer()
+	local v = p and (p:getVehicle() or ISVehicleMenu.getVehicleToInteractWith(p))
+	if not v then PP.log("diag: no vehicle next to the player") return end
+	local s = v:getScript()
+	PP.log("diag: " .. tostring(s:getFullName()) .. " mech=" .. tostring(s:getMechanicType())
+		.. " passengers=" .. tostring(v:getMaxPassengers()) .. " wheels=" .. tostring(s:getWheelCount()))
+	for i = 0, v:getMaxPassengers() - 1 do
+		local part = v:getPartForSeatContainer(i)
+		PP.log("diag: seat " .. i .. " id=" .. tostring(s:getPassenger(i):getId())
+			.. " installed=" .. tostring(v:isSeatInstalled(i))
+			.. " part=" .. tostring(part and part:getId())
+			.. " item=" .. tostring(part and part:getInventoryItem() and part:getInventoryItem():getFullType()))
+	end
+	for _, id in ipairs({ "SeatTruckBedLeft", "SeatTruckBedRight" }) do
+		local part = v:getPartById(id)
+		PP.log("diag: " .. id .. " exists=" .. tostring(part ~= nil)
+			.. " seatNum=" .. tostring(part and part:getContainerSeatNumber())
+			.. " type=" .. tostring(part and part:getItemType()))
+	end
+end
+
 PP.log("menus loaded")

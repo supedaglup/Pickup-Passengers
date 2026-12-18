@@ -8,22 +8,20 @@ Version 0.2.0 was checked against the real 42.23 game files (vehicle scripts in 
 
 The Build 41 *Rideable Truckbed* shipped edited copies of the vanilla vehicle files. That breaks every time the game or another mod touches the same vehicle, and its author said the B42 version should "rely more on scripts".
 
-The mod therefore has two parts:
+Everything lives in one script file, `media/scripts/vehicles/PickupPassengers_Vehicles.txt`:
 
-- **A script template**, `PickupPassengers_TruckBed` (in `media/scripts/vehicles/PickupPassengers_Vehicles.txt`). It defines the two bed passengers, their seat parts, and four ground areas. A template is a new name, so declaring it cannot clash with anything.
-- **A small Lua file** (`PP_Vehicles.lua`, shared) that merges the template into each pickup's live vehicle script with the engine's own loader:
+- **a template** `PickupPassengers_TruckBed` that defines the two bed passengers, their seat parts and four ground areas (a new name, so it cannot clash with anything),
+- **one short block per pickup** that re-opens the vanilla vehicle and pulls the template in: `vehicle PickUpTruck { template = PickupPassengers_TruckBed, seats = 4, }`. No vanilla content is copied.
 
-  ```lua
-  getScriptManager():getVehicle("Base.PickUpTruck"):Load("PickUpTruck", "{ template! = PickupPassengers_TruckBed, }")
-  ```
+### Why static, not from Lua (v0.2.0 tried Lua)
+v0.2.0 merged the template from Lua with `VehicleScript:Load`, the method tsarslib and Standardized Vehicle Upgrades use. The first in-game test showed why that does not work for seats: the game only *finishes* a vehicle while it loads the script files. A seat part added afterwards kept `getContainerSeatNumber() = -1` (not linked to its passenger), its `itemType` did not get the mechanic number appended (`Base.NormalCarSeat` instead of `NormalCarSeat2`, "Couldn't find item"), and the seat window drew the bed seats closer together than the cabin seats, consistent with positions not being scaled to the model (scale 1.82). The seats showed as "uninstalled". tsarslib/SVU only add parts and models, which do not need those steps.
 
-  `VehicleScript:Load` parses the text *into the existing script*, like a second block of the same vehicle. Passengers, parts and areas are matched by id, so it only adds. This is the method the 42.23 vehicle libraries use (tsarslib's `ATA2TuningTable.lua`, Standardized Vehicle Upgrades' `DoVehicleParam`).
+Calling the finishing step again (`VehicleScript:Loaded()`) is not an option: nothing uses it from Lua, and it would most likely scale every value of the vanilla vehicle a second time.
 
-**Why not re-declare `vehicle PickUpTruck { template = ..., }` in a script file (the v0.1 approach)?** Nothing in 42.23 shows that a second `vehicle X` block merges instead of replacing: vanilla never declares a vehicle twice, and no installed B42 mod does it either – the libraries above go through Lua instead. If it replaced, every pickup would lose its model, wheels and parts. The Lua route is proven to merge, so v0.2 uses it.
+### The open question: does re-opening a vehicle add or replace?
+Vanilla never declares a vehicle twice and no installed B42 mod does, so this could not be confirmed from files. If it *replaced*, a pickup would lose its model, wheels and cabin seats. `PP_Vehicles.lua` therefore checks every start: for each pickup it looks for wheels, the `FrontLeft` passenger and `TruckBedLeft`, and logs `[PickupPassengers] truck check (world init): 29 of 29 pickups have bed seats`, or a `PROBLEM:` line naming the trucks that were replaced or got no seats. The first test of this build must be done in a throwaway world.
 
-**When it runs:** once when the file loads and again at `OnInitGlobalModData` (before vehicles in the world are loaded), on client and server alike, so both sides have the same seat list (multiplayer needs that). A truck that already has `TruckBedLeft` is skipped, so running twice changes nothing. The console line `[PickupPassengers] bed seats (world init): N added ...` shows the result.
-
-The `seats` value of each truck is raised to the new passenger count, matching vanilla (where `seats` always equals the number of passengers) and what Rideable Truckbed did.
+`seats = 4` keeps the vehicle's seat count equal to its passengers, as in every vanilla vehicle and as Rideable Truckbed did.
 
 ### Which trucks
 The 29 drivable 42.23 pickups, taken from `media/scripts/generated/vehicles`: 9 Chevalier D6 (`PickUpTruck*`) and 20 Dash Bulldriver (`PickUpVan*`). The `*Smashed*` and `*Burnt*` variants are wrecks (the game offers "remove burnt vehicle" on them) and are left out.
@@ -44,7 +42,7 @@ Riders are real passengers in real seats. This is what gives us, for free and fu
 - **A passenger block** with `position inside` / `position outside` (the outside block carries `area = ...`, as in the vanilla pickup files).
 - **`anim enter` / `anim idle` / `anim exit`.** Vanilla seats get these from template `PassengerCommon` (`Climb_WindowA` 0.33, `Idle` 1.0, `Climb_WindowB` 0.23). The vanilla enter/exit actions wait for the "animation finished" signal, so a seat without them could hang. The template sets the same values explicitly (not via `PassengerCommon`, which would also set `hasRoof = true`).
 - **A seat part.** Every vanilla seat is a part (`template Seat`, e.g. `part SeatFrontLeft { container { seat = FrontLeft, } }`). `vehicle:isSeatInstalled(seat)` is false without one, and vanilla `processEnter` then refuses with "seat removed". Rideable Truckbed added seat parts too. Ours are `SeatTruckBedLeft/Right`, `category = nodisplay` so they do not show in the mechanics screen and cannot be removed and salvaged.
-- **The seat item name.** Vanilla parts say `itemType = Base.NormalCarSeat`, but the only items are `NormalCarSeat1/2/3`: the game appends the vehicle's `mechanicType` while it first loads the scripts. Parts added later with `Load` do not get that step (first in-game test: "Couldn't find item Base.NormalCarSeat", seats shown as uninstalled). So the template has no `itemType`, and `PP_Vehicles.lua` sets the full name per truck (`PP.seatItemFor`: `Base.NormalCarSeat<mechanicType>`, `NormalCarSeat2` for pickups).
+- **The seat item name.** Vanilla parts say `itemType = Base.NormalCarSeat`, but the only items are `NormalCarSeat1/2/3`: the game appends the vehicle's `mechanicType` while it loads the scripts (`NormalCarSeat2` on pickups). Our parts use the same vanilla wording, which works because they are now in the script files. The create/init hooks also have a fallback (`PP.seatItemFor`) that creates `Base.NormalCarSeat<mechanicType>` directly.
 - **Trucks already in a save.** New trucks get the seat item from the part's `create` hook (`PickupPassengers.CreateBedSeat`, which uses vanilla `VehicleUtils.createPartInventoryItem` and falls back to `instanceItem`). A truck that existed before the mod was added never runs `create`, so the parts also have an `init` hook, `PickupPassengers.InitBedSeat`, which creates the item if it is missing. Only the server (or single player) does this; it sends the part to clients with `transmitPartItem`.
 
 ### Seat indexing
@@ -109,20 +107,20 @@ Not modelled. Vanilla B42's vehicle mass handling for passengers needs to be che
 
 The 42.23 files settled the syntax, names and hooks. What only a game session can show:
 
-1. **The template is merged.** Console shows `bed seats (world init): 29 added` (or `0 added, 29 already had them` the second time), and the right-click menu offers the bed. This is the main check of the whole approach.
+1. **Re-opening a vehicle adds to it.** Console shows `truck check (world init): 29 of 29 pickups have bed seats` and no `PROBLEM:` line, the trucks still look and drive normally, and the right-click menu offers the bed. This is the main check of the whole approach. Test it in a throwaway world first.
 2. **Bed seat positions** – riders may float, sink, or sit too far forward/back. Use the debug Vehicle Editor to tune `position inside`.
 3. **Climb-in and side hop-out spots** – may need moving in/out.
 4. **Seat parts:** trucks spawned after the mod was enabled *and* trucks that were already in the save can both be ridden (the second case tests the `init` hook). The mechanics screen shows no new parts.
-5. **Seat switching inside the bed** plays the climb animation and finishes. If it hangs, the `switchSeat` entries were not resolved by the runtime `Load` and need another approach.
+5. **Seat switching inside the bed** plays the climb animation and finishes.
 6. **Dash Bulldriver bed.** Unlike the D6 (`TruckBedOpen`, no tailgate part), the Bulldriver has a `TrunkDoor` and a closed `TruckBed` trunk, which suggests a covered bed (camper cap). Rideable Truckbed only patched the D6. Check whether a rider in a Bulldriver is visible and can stand without clipping through a cap; if not, remove the `PickUpVan*` entries from `PP.VANILLA_TRUCKS`.
 7. **Interact key** behind the tailgate enters the bed (depends on the game firing `OnUseVehicle` when no part is in reach). On the Bulldriver the tailgate door may take the key press instead.
 8. **Multiplayer:** the scrapes / endurance loss requested from the server actually show on the rider; a passenger's client sees a sensible vehicle speed (the stumble system reads it).
 
-## 10. Changes from the 42.23 file check (v0.1.0 → v0.2.0)
+## 10. Changes from the 42.23 file check and first test (v0.1.0 → v0.3.0)
 
-| v0.1.0 | Found in 42.23 files | v0.2.0 |
+| v0.1.0 | Found in 42.23 files | Now |
 |---|---|---|
-| `vehicle X { template = ... }` re-declarations assumed to merge | No evidence; vanilla and mods never do it, libraries use `VehicleScript:Load` | Template applied from Lua with `Load` |
+| `vehicle X { template = ... }` re-declarations assumed to merge | No evidence either way in files | v0.2.0: applied from Lua with `VehicleScript:Load` – failed in game (seats "uninstalled", see section 1). v0.3.0: back to static re-declarations, with a self-check on every start |
 | `switchSeat 3` / `switchSeat 2` (numbers) | Vanilla and every installed mod use passenger names | `switchSeat TruckBedRight` / `TruckBedLeft` |
 | Switch anim `SwitchSeat`, sound `VehicleSwitchSeat` | Vanilla uses `Climb_WindowB` 0.23, sound `VehicleChangeSeat` | Vanilla values |
 | No `anim enter/idle/exit` on bed seats | Vanilla enter/exit actions wait for these animations | Added (vanilla values) |

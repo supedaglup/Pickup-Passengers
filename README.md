@@ -6,7 +6,7 @@ Adds two **truck bed seats** to every vanilla pickup (Chevalier D6 and Dash Bull
 
 Spiritual successor to *Rideable Truckbed* (Build 41). Rebuilt from scratch for Build 42: **no vanilla files are replaced** – the mod only adds seats through script overrides, so it stacks cleanly with other vehicle mods.
 
-> **Status: v0.2.0 – checked against the 42.23 game files, not yet tested in-game.** Seat positions come from Rideable Truckbed's tuned values; climb-in / hop-out spots may still need a tuning pass. See [docs/TESTING.md](docs/TESTING.md) for what to check and [docs/DESIGN.md](docs/DESIGN.md) section 9 for what is still unverified.
+> **Status: v0.3.0 – in testing.** The first in-game test (v0.2.0) showed the bed seats must be added in the vehicle script files, so v0.3.0 is back to re-declaring each pickup, with a self-check in the console. Seat positions come from Rideable Truckbed's tuned values. See [docs/TESTING.md](docs/TESTING.md) and [docs/DESIGN.md](docs/DESIGN.md) section 9.
 
 ---
 
@@ -24,7 +24,7 @@ Spiritual successor to *Rideable Truckbed* (Build 41). Rebuilt from scratch for 
 | Zombies | Vanilla rules: a bed seat has no door or window, so a zombie that reaches the side of the bed can grab a rider, like an open window. The truck's `playerDamageProtection` still applies. |
 | PvP | Riders are real seated characters with `showPassenger`, so they keep their hitboxes. Damage follows the vanilla rules for vehicle occupants. |
 | Multiplayer | Entering, exiting and seat switching all go through the game's own vehicle actions, so sync is handled by the engine. The stumble system runs on the rider's own client; scrapes and endurance loss are applied by the server, which owns health in B42. |
-| Modded trucks | Any pickup can get bed seats with one line of Lua. See [docs/MODDED_TRUCKS.md](docs/MODDED_TRUCKS.md). Vehicles without bed seats are simply ignored. |
+| Modded trucks | Any pickup can get bed seats with a few script lines. See [docs/MODDED_TRUCKS.md](docs/MODDED_TRUCKS.md). Vehicles without bed seats are simply ignored. |
 
 ### Sandbox options (page "Pickup Passengers")
 
@@ -54,7 +54,7 @@ Spiritual successor to *Rideable Truckbed* (Build 41). Rebuilt from scratch for 
 - Easiest: publish to the Steam Workshop (the `workshop.txt` and `preview.png` in this repo are already set up for the in-game Workshop uploader: *Main menu → Workshop → Create/Update item*, pick this repo's folder), then add the Workshop ID and Mod ID `PickupPassengers` to the server's settings as usual.
 - Without Workshop: copy the `PickupPassengers` folder into the server's `Zomboid\mods\` folder **and** into every player's `Zomboid\mods\` folder, then add `PickupPassengers` to the server's `Mods=` line.
 
-Load order does not matter much: the seats are added when the world loads, after every mod's scripts are in place. The console line `[PickupPassengers] bed seats (world init): 29 added ...` confirms it worked.
+The mod should load **after** any mod that changes the pickup trucks' scripts. The console line `[PickupPassengers] truck check (world init): 29 of 29 pickups have bed seats` confirms it worked; a `PROBLEM:` line names any truck that lost its bed seats or its vanilla parts.
 
 ---
 
@@ -69,7 +69,7 @@ Contents/mods/PickupPassengers/42/
     scripts/vehicles/PickupPassengers_Vehicles.txt   <- the truck bed seat template
     sandbox-options.txt
     lua/shared/PickupPassengers/PP_Core.lua          <- seat detection, options, text, rider effects
-    lua/shared/PickupPassengers/PP_Vehicles.lua      <- applies the template to the 29 pickups; addTruck() API
+    lua/shared/PickupPassengers/PP_Vehicles.lua      <- truck self-check, seat part hooks
     lua/client/PickupPassengers/PP_Menu.lua          <- right-click + radial menu, interact key, guards
     lua/client/PickupPassengers/PP_ExitTruckBed.lua  <- side hop-out / bail-out action
     lua/client/PickupPassengers/PP_Standing.lua      <- stumble / crash system

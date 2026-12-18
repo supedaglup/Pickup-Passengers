@@ -7,7 +7,7 @@ Pickup Passengers never assumes seat numbers or vehicle names. Any vehicle whose
 | Thing | Rule |
 |---|---|
 | Bed seat | passenger id starts with `TruckBed` (e.g. `TruckBedLeft`) **or** its outside area name starts with `TruckBedSeat` |
-| Seat part | a part whose `container { seat = <passenger id>, }` names the bed seat, with an item installed. Without it the game says the seat is removed. |
+| Seat part | a part whose `container { seat = <passenger id>, }` names the bed seat, with an item installed. Without it the game says the seat is uninstalled. |
 | Side exits | areas named `TruckBedExitLeft` and `TruckBedExitRight` (optional: if missing, only the tailgate exit is offered) |
 | Standing/shooting | `hasRoof = false` on the passenger |
 | Visible rider | `showPassenger = true` on the passenger |
@@ -15,30 +15,32 @@ Pickup Passengers never assumes seat numbers or vehicle names. Any vehicle whose
 
 The template `PickupPassengers_TruckBed` already does all of this.
 
-## Quickest way: one line of Lua
+**It must be done in a script file**, not from Lua. The game only links seat parts to seats (and scales positions, and completes seat item names) while it loads the script files; seats added later from Lua with `VehicleScript:Load` show up as "uninstalled". See docs/DESIGN.md section 1.
 
-If the truck's bed is about the size of a vanilla pickup bed, add it to the list. Create a small patch mod (or a file in your own mod) at `media/lua/shared/MyPatch_PickupPassengers.lua`:
+## Quickest way: reuse the template
 
-```lua
-if PickupPassengers and PickupPassengers.addTruck then
-    PickupPassengers.addTruck("Base.SomeModTruck")
-    PickupPassengers.addTruck("SomeModule.OtherTruck")
-end
+Create a small patch mod whose `mod.info` has `require=\PickupPassengers` (so it loads after Pickup Passengers and the truck mod), with a file `media/scripts/vehicles/MyPatch_PickupPassengers.txt`:
+
+```
+module Base
+{
+	vehicle SomeModTruck
+	{
+		template = PickupPassengers_TruckBed,
+		seats = 4,
+	}
+}
 ```
 
-The patch mod must load after Pickup Passengers (add `require=\PickupPassengers` to its `mod.info`). Use the vehicle's full script name, `Module.Name`.
+- Replace `SomeModTruck` with the vehicle's script name. If the vehicle lives in another module (`MyModule.MyTruck`), use `module MyModule` and add `imports { Base }` inside it so the template can be found.
+- `seats` = the truck's cabin seats + 2.
+- This works whatever the number of cabin seats: seat switching uses passenger names, not numbers.
 
-This works whatever the number of cabin seats: seat switching uses passenger names, not numbers, so a crew cab needs nothing special.
+Re-opening a vehicle like this is the same method the mod uses on the vanilla pickups, so if the vanilla ones work, this does too.
 
 ## Different bed size: your own template
 
-If the riders float, sink or sit in the wrong place, make a copy of the template with your own offsets, give it a new name, and pass that name:
-
-```lua
-PickupPassengers.addTruck("Base.SomeLongBedTruck", "MyPatch_LongBed")
-```
-
-Copy the whole `template vehicle PickupPassengers_TruckBed { ... }` block from `media/scripts/vehicles/PickupPassengers_Vehicles.txt` into a script file in your patch (for example `media/scripts/vehicles/MyPatch_LongBed.txt`, inside `module Base { ... }`), rename it to `MyPatch_LongBed`, and change only the numbers:
+If the riders float, sink or sit in the wrong place, copy the whole `template vehicle PickupPassengers_TruckBed { ... }` block from `media/scripts/vehicles/PickupPassengers_Vehicles.txt` into your patch file, rename it (e.g. `MyPatch_LongBed`), use that name in `template = ...`, and change only the numbers:
 
 - `position inside` – where the rider sits,
 - `position outside` and areas `TruckBedSeatLeft/Right` – where they stand to climb in (behind the tailgate),
@@ -54,4 +56,4 @@ Some vehicle mods ship their own open bed seats. Their passenger ids do not star
 
 ## Checking it worked
 
-The console log (`C:\Users\<you>\Zomboid\console.txt`) shows a line like `[PickupPassengers] bed seats (world init): 30 added, 0 already had them, 0 not found`. A truck name that is misspelled or whose mod is not enabled is listed after `vehicles not found`. In game, right-click the truck: the **Ride in truck bed** options appear only when the Lua found bed seats. Menu problems are logged as `[PickupPassengers] ... hook error`.
+In debug mode, stand next to the truck and type `PickupPassengers.diag()` in the debug Lua console. `console.txt` then lists every seat; the bed seats must show `installed=true` and a `part=SeatTruckBed...`. In game, right-click the truck: the **Ride in truck bed** options appear only when the Lua found bed seats. Menu problems are logged as `[PickupPassengers] ... hook error`.

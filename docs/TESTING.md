@@ -1,4 +1,4 @@
-# In-game test checklist (v0.2.0)
+# In-game test checklist (v0.3.0)
 
 Do this in single player with debug mode first, then on the dedicated server with two players.
 
@@ -14,8 +14,8 @@ Keep `C:\Users\<you>\Zomboid\console.txt` handy: open it in Notepad after a test
 
 ## A. Does the mod load and add the seats?
 - [ ] No red error box at the main menu or after loading the world.
-- [ ] `console.txt` contains `[PickupPassengers] core loaded v0.2.0`, `menus loaded`, `standing/stumble system loaded`.
-- [ ] It contains `bed seats (world init): 29 added, 0 already had them, 0 not found` (or `0 added, 29 already had them` – also fine). **This is the most important line.** If it says `not found` or shows an error, copy the lines around it.
+- [ ] `console.txt` contains `[PickupPassengers] core loaded v0.3.0`, `menus loaded`, `standing/stumble system loaded`.
+- [ ] It contains `truck check (world init): 29 of 29 pickups have bed seats` and **no** line starting with `PROBLEM:`. **This is the most important line.** A `PROBLEM: these trucks lost their vanilla parts` line means the mod broke the trucks: stop, and do not load a real save with this version.
 - [ ] No lines containing `PickupPassengers` together with `error`.
 
 If the game complains about the vehicle script, note the exact message; it points at a line in `PickupPassengers_Vehicles.txt`.
@@ -72,7 +72,7 @@ Screenshots help here. If it looks wrong, the fix is to drop the Bulldrivers fro
 
 ## I. Multiplayer (dedicated server, 2 players)
 Use the same mod files on server and both players.
-- [ ] Server console / log shows `bed seats (world init): 29 added`.
+- [ ] Server console / log shows `truck check (world init): 29 of 29 pickups have bed seats`.
 - [ ] Player B climbs in; player A (driver) sees B sitting in the bed.
 - [ ] B stands/aims; A sees B standing.
 - [ ] B hops out over the side; A sees B beside the truck, not behind it.
