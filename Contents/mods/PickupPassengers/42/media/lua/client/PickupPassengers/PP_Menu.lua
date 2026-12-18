@@ -122,7 +122,7 @@ function ISVehicleMenu.FillMenuOutsideVehicle(player, context, vehicle, test)
 
 		local options = {}
 		for _, seat in ipairs(info.bedSeats) do
-			if bedSideFree(playerObj, vehicle, seat) then
+			do -- always listed; a taken side says so when picked
 				table.insert(options, seat)
 			end
 		end

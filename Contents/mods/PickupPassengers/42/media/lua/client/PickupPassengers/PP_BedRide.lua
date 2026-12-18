@@ -155,13 +155,14 @@ function R.setStanding(p, standing)
 end
 
 function R.mount(p, v, side)
-	if not p or not v or p:getVehicle() then return end
-	if not wallOffset(v, side) then return end
+	if not p or not v then return end
+	if p:getVehicle() then PP.log("mount refused: player is inside a vehicle") return end
+	if not wallOffset(v, side) then PP.log("mount refused: no bed seat for side " .. tostring(side)) return end
 	if R.sideTaken(v, side, p) then
+		PP.log("mount refused: side taken")
 		PP.sayBad(p, "IGUI_PP_SideTaken")
 		return
 	end
-	ISTimedActionQueue.clear(p)
 	R.riders[p:getPlayerNum()] = {
 		player = p, vehicle = v, side = side, standing = false,
 		lastSpeed = 0, nextCheck = 0, noStandUntil = 0, mountedAt = getTimestampMs(),
@@ -306,14 +307,23 @@ local function update(p)
 	if ZombRand(100) < chance then loseFooting(r, false) end
 end
 
+local reported = {}
+local function safe(where, fn, ...)
+	local ok, err = pcall(fn, ...)
+	if not ok and not reported[where] then
+		reported[where] = true
+		PP.log("ride error in " .. where .. ": " .. tostring(err))
+	end
+end
+
 Events.OnPlayerUpdate.Add(function(p)
-	if p and p:isLocalPlayer() then update(p) end
+	if p and p:isLocalPlayer() then safe("update", update, p) end
 end)
 
 -- Again just before drawing, so riders do not lag behind a fast truck.
 Events.OnRenderTick.Add(function()
 	for _, r in pairs(R.riders) do
-		if r.vehicle and r.vehicle:getScript() then hold(r) end
+		if r.vehicle and r.vehicle:getScript() then safe("render", hold, r) end
 	end
 end)
 
@@ -355,23 +365,36 @@ end)
 -- Getting on: walk to the tailgate, then climb onto the wall
 ---------------------------------------------------------------------------
 
-function R.walkAndMount(p, v, side)
-	if R.isRiding(p) or p:getVehicle() then return end
-	if math.abs(v:getCurrentSpeedKmHour()) > 3 then return end
-	if R.sideTaken(v, side, p) then
-		PP.sayBad(p, "IGUI_PP_SideTaken")
-		return
-	end
+local function refuse(p, why, textKey)
+	PP.log("climb-in refused: " .. why)
+	if textKey then PP.sayBad(p, textKey) end
+end
+
+local function walkAndMount(p, v, side)
+	PP.log("climb-in requested: side=" .. tostring(side) .. " truck=" .. tostring(v:getScript():getFullName()))
+	if R.isRiding(p) then return refuse(p, "already riding") end
+	if p:getVehicle() then return refuse(p, "player is inside a vehicle") end
+	local speed = math.abs(v:getCurrentSpeedKmHour())
+	if speed > 3 then return refuse(p, "truck is moving " .. tostring(speed), "IGUI_PP_TooFast") end
+	if not wallOffset(v, side) then return refuse(p, "no bed seat found for side " .. tostring(side)) end
+	if R.sideTaken(v, side, p) then return refuse(p, "side taken", "IGUI_PP_SideTaken") end
 	local seat = seatFor(v, side)
-	local area = seat and v:getPassengerArea(seat)
-	if not area then return end
-	if v:isInArea(area, p) then
-		R.mount(p, v, side)
-		return
-	end
-	local action = ISPathFindAction:pathToVehicleArea(p, v, area)
-	action:setOnComplete(R.mount, p, v, side)
+	-- Same walk the game uses for entering a seat (it worked for bed seats).
+	local action = ISPathFindAction:pathToVehicleSeat(p, v, seat)
+	action:setOnComplete(function()
+		local ok, err = pcall(R.mount, p, v, side)
+		if not ok then PP.log("climb-in error: " .. tostring(err)) end
+	end)
+	action:setOnFail(function()
+		refuse(p, "could not walk to the tailgate", "IGUI_PP_BedBlocked")
+	end)
 	ISTimedActionQueue.add(action)
+	PP.log("climb-in: walking to the tailgate of seat " .. tostring(seat))
+end
+
+function R.walkAndMount(p, v, side)
+	local ok, err = pcall(walkAndMount, p, v, side)
+	if not ok then PP.log("climb-in error: " .. tostring(err)) end
 end
 
 PP.log("bed ride (sit on wall / stand) loaded")
