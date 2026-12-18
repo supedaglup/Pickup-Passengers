@@ -72,12 +72,22 @@ option PickupPassengers.ZombieGrabSpeed
 	translation = PP_ZombieGrabSpeed,
 }
 
-option PickupPassengers.ZombieGrabChance
+option PickupPassengers.ZombieGrabChanceStopped
 {
 	type = integer,
-	min = 1,
+	min = 0,
 	max = 100,
-	default = 15,
+	default = 30,
 	page = PickupPassengers,
-	translation = PP_ZombieGrabChance,
+	translation = PP_ZombieGrabChanceStopped,
+}
+
+option PickupPassengers.RiderSpace
+{
+	type = integer,
+	min = 0,
+	max = 50,
+	default = 5,
+	page = PickupPassengers,
+	translation = PP_RiderSpace,
 }

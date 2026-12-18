@@ -51,15 +51,29 @@ local function bedSideFree(playerObj, vehicle, seat)
 	return not PP.ride.sideTaken(vehicle, sideOfSeat(vehicle, seat), playerObj)
 end
 
+local orig_processEnter = ISVehicleMenu.processEnter
+
+-- Is there room in the bed / trunk for this player and what they carry?
+-- Says why not (red text) when there isn't.
+local function roomFor(playerObj, vehicle)
+	if PP.load.roomForRider(playerObj, vehicle) then return true end
+	PP.sayBad(playerObj, PP.hasBed(vehicle) and "IGUI_PP_NoRoomBed" or "IGUI_PP_NoRoomTrunk")
+	return false
+end
+
 function PP.onRideInBed(playerObj, vehicle, seat)
 	local radial = getPlayerRadialMenu(playerObj:getPlayerNum())
 	if radial and radial:isReallyVisible() then radial:undisplay() end
+	if not roomFor(playerObj, vehicle) then return end
+	if PP.bedCovered(vehicle) then
+		-- Covered bed: get in like any passenger seat (sit, safe, no aiming)
+		return orig_processEnter(playerObj, vehicle, seat)
+	end
 	PP.ride.walkAndMount(playerObj, vehicle, sideOfSeat(vehicle, seat))
 end
 
 -- Anything that would put a player into a bed SEAT (the vanilla seat
 -- window, V / "Enter vehicle") climbs onto the bed wall instead.
-local orig_processEnter = ISVehicleMenu.processEnter
 
 -- Someone riding on the bed picked a seat in the game's own menus (V, seat
 -- window). Walking there can't work while on the bed, so:
@@ -97,7 +111,24 @@ function ISVehicleMenu.processEnter(playerObj, vehicle, seat)
 		PP.onRideInBed(playerObj, vehicle, seat)
 		return
 	end
+	-- Van cargo seat: a normal passenger seat that takes room in the trunk
+	local ok2, isTrunk = pcall(PP.isTrunkSeat, vehicle, seat)
+	if ok2 and isTrunk and playerObj and not playerObj:getVehicle() then
+		if not roomFor(playerObj, vehicle) then return end
+	end
 	return orig_processEnter(playerObj, vehicle, seat)
+end
+
+-- Same room check when vanilla enters through a seat's second door
+local orig_processEnter2 = ISVehicleMenu.processEnter2
+if orig_processEnter2 then
+	function ISVehicleMenu.processEnter2(playerObj, vehicle, seat)
+		local ok, isCargo = pcall(PP.isCargoSeat, vehicle, seat)
+		if ok and isCargo and playerObj and not playerObj:getVehicle() then
+			if not roomFor(playerObj, vehicle) then return end
+		end
+		return orig_processEnter2(playerObj, vehicle, seat)
+	end
 end
 
 -- Interact key standing behind the tailgate. Vanilla only enters through a
@@ -276,8 +307,49 @@ end
 -- Vehicle radial menu (V key). Vanilla's showRadialMenu handles both the
 -- inside and the outside menu (it calls showRadialMenuOutside itself), so one
 -- hook covers both and we branch on whether the player is seated.
+--
+-- Someone riding ON the bed is not in a vehicle, so vanilla builds its
+-- "outside" menu, finds nothing to offer from up there and never opens it.
+-- For them the mod opens the menu itself, the same way vanilla does.
+local function showRiderRadial(playerObj, wasOpen)
+	local playerNum = playerObj:getPlayerNum()
+	local menu = getPlayerRadialMenu(playerNum)
+	if not menu then return end
+	if wasOpen then -- V again closes it
+		if menu.joyfocus then setJoypadFocus(playerNum, nil) end
+		menu:undisplay()
+		return
+	end
+	menu:clear()
+	for _, opt in ipairs(PP.ride.menuOptions(playerObj)) do
+		menu:addSlice(opt[1], icon(opt[2]), opt[3], opt[4], opt[5], opt[6])
+	end
+	if menu:isEmpty() then return end
+	menu:setX(getPlayerScreenLeft(playerNum) + getPlayerScreenWidth(playerNum) / 2 - menu:getWidth() / 2)
+	menu:setY(getPlayerScreenTop(playerNum) + getPlayerScreenHeight(playerNum) / 2 - menu:getHeight() / 2)
+	menu:addToUIManager()
+	getSoundManager():playUISound("UIVehicleMenuOpen")
+	if menu.sounds then menu.sounds.undisplay = "UIVehicleMenuClose" end
+	if JoypadState.players[playerNum + 1] then
+		menu:setHideWhenButtonReleased(Joypad.DPadUp)
+		setJoypadFocus(playerNum, menu)
+		playerObj:setJoypadIgnoreAimUntilCentered(true)
+	end
+end
+
 local orig_showRadialMenu = ISVehicleMenu.showRadialMenu
 function ISVehicleMenu.showRadialMenu(playerObj)
+	if playerObj and not playerObj:getVehicle() and PP.ride.isRiding(playerObj) then
+		local isPaused = UIManager.getSpeedControls() and UIManager.getSpeedControls():getCurrentGameSpeed() == 0
+		if isPaused then return end
+		local ok, err = pcall(function()
+			local menu = getPlayerRadialMenu(playerObj:getPlayerNum())
+			showRiderRadial(playerObj, menu ~= nil and menu:isReallyVisible())
+		end)
+		if not ok then PP.log("rider radial menu error: " .. tostring(err)) end
+		return
+	end
+
 	orig_showRadialMenu(playerObj)
 
 	local ok, err = pcall(function()
@@ -296,13 +368,9 @@ function ISVehicleMenu.showRadialMenu(playerObj)
 				end
 				return
 			end
+			if PP.bedCovered(vehicle) then return end -- covered bed: plain passenger
 			for _, opt in ipairs(buildInsideOptions(playerObj)) do
 				menu:addSlice(PP.text(opt[1]), icon(opt[2]), opt[3], opt[4], opt[5], opt[6])
-			end
-		elseif PP.ride.isRiding(playerObj) then
-			-- On the bed: hop / jump out, other side, crawl into the cabin
-			for _, opt in ipairs(PP.ride.menuOptions(playerObj)) do
-				menu:addSlice(opt[1], icon(opt[2]), opt[3], opt[4], opt[5], opt[6])
 			end
 		else
 			local near = nil
@@ -336,6 +404,7 @@ if ISVehicleMenu.FillMenuInsideVehicle then
 			local playerObj = playerObjFrom(player)
 			if not playerObj or not context then return end
 			if not PP.isRidingInBed(playerObj) then return end
+			if PP.bedCovered(playerObj:getVehicle()) then return end
 			local options = buildInsideOptions(playerObj)
 			if #options == 0 then return end
 			local parent = context:addOption(PP.text("ContextMenu_PP_TruckBed"), playerObj, nil)
@@ -363,6 +432,16 @@ function ISSwitchVehicleSeat:isValid()
 		local character = self.character
 		local vehicle = (character and character:getVehicle()) or self.vehicle
 		if not vehicle then return true end
+		-- Moving from a cabin seat into the cargo area takes room there
+		if self.seatTo ~= nil and PP.isCargoSeat(vehicle, self.seatTo)
+				and not PP.isCargoSeat(vehicle, vehicle:getSeat(character))
+				and not PP.load.roomForRider(character, vehicle) then
+			if not self.ppToldNoRoom then
+				self.ppToldNoRoom = true
+				PP.sayBad(character, PP.hasBed(vehicle) and "IGUI_PP_NoRoomBed" or "IGUI_PP_NoRoomTrunk")
+			end
+			return false
+		end
 		local info = PP.getInfo(vehicle)
 		if not info or not info.hasBed then return true end
 		local seatFrom = vehicle:getSeat(character)

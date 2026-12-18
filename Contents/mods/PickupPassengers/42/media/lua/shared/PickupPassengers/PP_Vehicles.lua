@@ -166,7 +166,131 @@ function PP.CreateBedSeat(vehicle, part) ensureSeatItem(vehicle, part) end
 function PP.InitBedSeat(vehicle, part) ensureSeatItem(vehicle, part) end
 
 ---------------------------------------------------------------------------
+-- The 87 drivable 2-seat vans that get 4 cargo seats (42.23). Must match
+-- the vehicle list in PickupPassengers_Vans.txt.
+PP.VANILLA_VANS = {
+	"Base.Van",
+	"Base.VanAmbulance",
+	"Base.VanBeckmans",
+	"Base.VanBrewsterHarbin",
+	"Base.VanBuilder",
+	"Base.VanCarpenter",
+	"Base.VanCoastToCoast",
+	"Base.VanDeerValley",
+	"Base.VanFossoil",
+	"Base.VanGardenGods",
+	"Base.VanGardener",
+	"Base.VanGreenes",
+	"Base.VanJohnMcCoy",
+	"Base.VanJonesFabrication",
+	"Base.VanKerrHomes",
+	"Base.VanKnobCreekGas",
+	"Base.VanKnoxCom",
+	"Base.VanKorshunovs",
+	"Base.VanLouisvilleLandscaping",
+	"Base.VanMail",
+	"Base.VanMccoy",
+	"Base.VanMechanic",
+	"Base.VanMeltingPointMetal",
+	"Base.VanMetalheads",
+	"Base.VanMetalworker",
+	"Base.VanMicheles",
+	"Base.VanMobileMechanics",
+	"Base.VanMooreMechanics",
+	"Base.VanOldMill",
+	"Base.VanOvoFarm",
+	"Base.VanPennSHam",
+	"Base.VanPlattAuto",
+	"Base.VanPluggedInElectrics",
+	"Base.VanRadio",
+	"Base.VanRadio_3N",
+	"Base.VanRiversideFabrication",
+	"Base.VanRosewoodworking",
+	"Base.VanSchwabSheetMetal",
+	"Base.VanSpiffo",
+	"Base.VanTreyBaines",
+	"Base.VanUncloggers",
+	"Base.VanUtility",
+	"Base.VanWPCarpentry",
+	"Base.Van_Blacksmith",
+	"Base.Van_BugWipers",
+	"Base.Van_Charlemange_Beer",
+	"Base.Van_CraftSupplies",
+	"Base.Van_Glass",
+	"Base.Van_HeritageTailors",
+	"Base.Van_KnoxDisti",
+	"Base.Van_Leather",
+	"Base.Van_LectroMax",
+	"Base.Van_Locksmith",
+	"Base.Van_Masonry",
+	"Base.Van_MassGenFac",
+	"Base.Van_Perfick_Potato",
+	"Base.Van_Transit",
+	"Base.Van_VoltMojo",
+	"Base.StepVan",
+	"Base.StepVanAirportCatering",
+	"Base.StepVanMail",
+	"Base.StepVan_Blacksmith",
+	"Base.StepVan_Butchers",
+	"Base.StepVan_Cereal",
+	"Base.StepVan_Citr8",
+	"Base.StepVan_CompleteRepairShop",
+	"Base.StepVan_Florist",
+	"Base.StepVan_Genuine_Beer",
+	"Base.StepVan_Glass",
+	"Base.StepVan_Heralds",
+	"Base.StepVan_HuangsLaundry",
+	"Base.StepVan_Jorgensen",
+	"Base.StepVan_LouisvilleMotorShop",
+	"Base.StepVan_LouisvilleSWAT",
+	"Base.StepVan_MarineBites",
+	"Base.StepVan_Masonry",
+	"Base.StepVan_Mechanic",
+	"Base.StepVan_MobileLibrary",
+	"Base.StepVan_Plonkies",
+	"Base.StepVan_Propane",
+	"Base.StepVan_RandisPlants",
+	"Base.StepVan_Scarlet",
+	"Base.StepVan_SmartKut",
+	"Base.StepVan_SouthEasternHosp",
+	"Base.StepVan_SouthEasternPaint",
+	"Base.StepVan_USL",
+	"Base.StepVan_Zippee",
+}
+
+-- Same check for the vans: 6 seats, the cab seats still there, the cargo
+-- seats added, wheels intact.
+function PP.checkVans(when)
+	local manager = getManager()
+	if not manager then return end
+	local ok, problems, missing = 0, {}, {}
+	for _, fullName in ipairs(PP.VANILLA_VANS) do
+		local script = PP.try(manager, "getVehicle", fullName)
+		if not script then
+			table.insert(missing, fullName)
+		else
+			local wheels = PP.try(script, "getWheelCount") or 0
+			local count = PP.try(script, "getPassengerCount") or 0
+			if wheels > 0 and count == 6 and scriptHasPassenger(script, "FrontLeft")
+					and scriptHasPassenger(script, "VanTrunkRearRight") then
+				ok = ok + 1
+			else
+				table.insert(problems, string.format("%s (wheels %d, seats %d)", fullName, wheels, count))
+			end
+		end
+	end
+	PP._cache = {}
+	PP.log(string.format("van check (%s): %d of %d vans have cargo seats", tostring(when), ok, #PP.VANILLA_VANS))
+	if #problems > 0 then PP.log("PROBLEM with vans: " .. table.concat(problems, ", ")) end
+	if #missing > 0 then PP.log("vans not found: " .. table.concat(missing, ", ")) end
+end
+
+---------------------------------------------------------------------------
 PP.checkTrucks("file load")
+PP.checkVans("file load")
 if Events and Events.OnInitGlobalModData then
-	Events.OnInitGlobalModData.Add(function() PP.checkTrucks("world init") end)
+	Events.OnInitGlobalModData.Add(function()
+		PP.checkTrucks("world init")
+		PP.checkVans("world init")
+	end)
 end

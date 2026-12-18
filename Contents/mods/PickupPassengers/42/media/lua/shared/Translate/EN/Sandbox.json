@@ -16,6 +16,8 @@
     "Sandbox_PP_ZombieGrab_tooltip": "A zombie right next to a rider on a stopped or slow truck can now and then grab them and drag them off the truck. They land on their back beside it.",
     "Sandbox_PP_ZombieGrabSpeed": "Max truck speed for zombie attacks and grabs (km/h)",
     "Sandbox_PP_ZombieGrabSpeed_tooltip": "Zombies can only attack riders or drag them off while the truck goes this fast or slower.",
-    "Sandbox_PP_ZombieGrabChance": "Zombie grab chance (% per attack)",
-    "Sandbox_PP_ZombieGrabChance_tooltip": "Each time a zombie next to a rider attacks, the chance that it grabs them and drags them off the truck instead of just swinging at them."
+    "Sandbox_PP_ZombieGrabChanceStopped": "Zombie grab chance when stopped (% per attack)",
+    "Sandbox_PP_ZombieGrabChanceStopped_tooltip": "Each time a zombie next to a rider on the truck bed attacks, the chance that it grabs them and drags them off instead of just swinging at them. This is the chance while the truck stands still; it drops steadily the faster the truck goes, down to 0 at the max speed for zombie attacks.",
+    "Sandbox_PP_RiderSpace": "Room a rider takes up (weight)",
+    "Sandbox_PP_RiderSpace_tooltip": "Riders in a truck bed or in the back of a van count toward its weight capacity: everything they carry, plus this much for their body. Nobody can get on if it would go over the capacity, and while riders are aboard less cargo fits."
 }

@@ -1,7 +1,7 @@
 name=Pickup Passengers
 id=PickupPassengers
 author=supedaglup
-description=Ride in the back of pickup trucks. Adds two truck bed seats to every vanilla pickup (Chevalier D6 and Dash Bulldriver, all variants). Climb in at the tailgate, hop out over either side, stand up to shoot, and lose your footing if the driver gets wild. Built for multiplayer co-op, PvP compatible. Spiritual successor to Rideable Truckbed (B41), rebuilt from scratch for Build 42 using script overrides only.
+description=Ride in the back of pickup trucks and vans. Every vanilla pickup gets two truck bed spots: climb in at the tailgate, sit on the bed wall, stand up to shoot, hop or jump out, crawl through the rear window. Every 2-seat van gets 4 passenger seats in the back. Riders count toward the bed or cargo weight. Built for multiplayer co-op, PvP compatible. Spiritual successor to Rideable Truckbed (B41), rebuilt from scratch for Build 42 without replacing any vanilla file.
 poster=poster.png
 icon=poster.png
 versionMin=42.0.0

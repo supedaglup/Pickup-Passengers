@@ -291,8 +291,9 @@ end
 -- truck is stopped or slow, every zombie on the ground next to the rider
 -- (sitting or standing) is made to target them. Each time one starts an
 -- attack (its animation sets AttackOutcome to "start"), about 0.4 s later
--- that swing either grabs the rider (ZombieGrabChance % per swing) and drags
--- them off onto their back, or has a 50 % chance to land: the server then
+-- that swing either grabs the rider and drags them off onto their back
+-- (ZombieGrabChanceStopped % per swing when the truck stands still, falling
+-- steadily to 0 % at ZombieGrabSpeed), or has a 50 % chance to land: the server then
 -- applies a scratch, laceration or bite to a body part it can reach, with
 -- clothing protection and infection as usual (PP_Core.lua).
 -- If a zombie never plays an attack next to the rider, a timer stands in
@@ -301,6 +302,17 @@ local SCAN_MS = 500
 local SWING_HIT_DELAY = 400
 local REACH_SITTING = 1.2  -- tiles from the rider
 local REACH_STANDING = 1.5 -- standing a bit further into the bed
+
+-- Grab chance (%) for one swing: full when stopped, down to 0 at the
+-- ZombieGrabSpeed limit (a zombie can hardly hold on to a moving rider).
+function R.grabChance(v)
+	local base = tonumber(PP.option("ZombieGrabChanceStopped")) or 30
+	local limit = tonumber(PP.option("ZombieGrabSpeed")) or 8
+	local speed = v and math.abs(v:getCurrentSpeedKmHour()) or 0
+	if limit <= 0 then return speed < 0.5 and base or 0 end
+	local scale = 1 - math.min(speed, limit) / limit
+	return base * scale
+end
 
 local function nearestSide(v, x, y)
 	local lx, ly = PP.getAreaWorldPos(v, PP.EXIT_AREA_LEFT)
@@ -344,7 +356,7 @@ end
 -- One zombie swing has come down on the rider. Returns true if dragged off.
 local function swingLands(r, z)
 	local p, v = r.player, r.vehicle
-	if PP.option("ZombieGrab") and ZombRand(100) < PP.option("ZombieGrabChance") then
+	if PP.option("ZombieGrab") and ZombRand(100) < R.grabChance(v) then
 		PP.log("dragged off the bed by a zombie")
 		R.dismount(p, nearestSide(v, z:getX(), z:getY()), true, true)
 		return true
@@ -534,13 +546,15 @@ function R.menuOptions(p)
 	local v = r.vehicle
 	local moving = math.abs(v:getCurrentSpeedKmHour()) > 3
 	local options = {}
-	local leftKey = moving and "ContextMenu_PP_JumpOutLeft" or "ContextMenu_PP_HopOutLeft"
-	local rightKey = moving and "ContextMenu_PP_JumpOutRight" or "ContextMenu_PP_HopOutRight"
-	table.insert(options, { PP.text(leftKey), "hopout_left", R.dismount, p, "left", false })
-	table.insert(options, { PP.text(rightKey), "hopout_right", R.dismount, p, "right", false })
-	table.insert(options, { PP.text("ContextMenu_PP_MoveOtherSide"), "switch_bed", R.moveOtherSide, p })
+	-- Out over the wall you sit on (same as the interact key)
+	local outKey = moving and "ContextMenu_PP_JumpOut" or "ContextMenu_PP_HopOut"
+	local outIcon = (r.side == "right") and "hopout_right" or "hopout_left"
+	table.insert(options, { PP.text(outKey), outIcon, R.dismount, p, r.side, false })
 	if PP.crawl then
 		for _, opt in ipairs(PP.crawl.optionsFromBed(p, v)) do table.insert(options, opt) end
+	end
+	if not R.sideTaken(v, otherSide(r.side), p) then
+		table.insert(options, { PP.text("ContextMenu_PP_MoveOtherSide"), "switch_bed", R.moveOtherSide, p })
 	end
 	return options
 end
@@ -583,6 +597,7 @@ local function walkAndMount(p, v, side)
 	if speed > 3 then return refuse(p, "truck is moving " .. tostring(speed), "IGUI_PP_TruckMoving") end
 	if not wallOffset(v, side) then return refuse(p, "no bed seat found for side " .. tostring(side)) end
 	if R.sideTaken(v, side, p) then return refuse(p, "side taken", "IGUI_PP_SideTaken") end
+	if PP.load and not PP.load.roomForRider(p, v) then return refuse(p, "bed too full", "IGUI_PP_NoRoomBed") end
 	local seat = seatFor(v, side)
 	-- Same walk the game uses for entering a seat (it worked for bed seats).
 	local action = ISPathFindAction:pathToVehicleSeat(p, v, seat)

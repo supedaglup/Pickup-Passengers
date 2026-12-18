@@ -1,0 +1,1167 @@
+/*
+	Pickup Passengers - van cargo seats (v0.5.0)
+	=============================================
+	Adds 4 passenger seats in the cargo area of every drivable 2-seat van:
+	the 58 "Van" family vans (Van, VanMail, VanAmbulance, VanRadio, all the
+	company vans) and the 29 step vans. The 6-seat VanSeats vans already have
+	rear seats and are left alone. Wrecks (Burnt / Smashed) are left out.
+
+	Same method as the pickups (PickupPassengers_Vehicles.txt): a template,
+	then each vanilla van is re-opened with one line. Re-opening ADDS to the
+	vehicle; PP_Vehicles.lua checks that on every start and logs the result.
+
+	The seats are normal vehicle seats, like car passengers: you sit facing
+	forward inside the van, you are protected like any passenger, and you get
+	in and out through the rear doors (area TruckBed, door DoorRear). They take
+	room in the van's cargo container (PP_Load.lua).
+
+	  passengers VanTrunkFrontLeft / FrontRight / RearLeft / RearRight
+	             (ids start with "VanTrunk": the Lua side treats them as cargo
+	             seats). On a van they are seats 2 to 5.
+	  hidden seat parts VanTrunkSeat* (no "Seat" prefix, so the vans'
+	             "part Seat*" rule does not make them removable car seats)
+
+	Inside positions use the vanilla 6-seat van's seat spacing (x +-0.1923),
+	at the cab seats' height. The animations are the ones vanilla gives every
+	passenger (template PassengerCommon).
+*/
+
+module Base
+{
+	template vehicle PickupPassengers_VanTrunk
+	{
+		passenger VanTrunkFrontLeft
+		{
+			hasRoof = true,
+			door = DoorRear,
+			area = TruckBed,
+			position inside
+			{
+				offset = 0.1923 -0.0989 -0.15,
+				rotate = 0.0 0.0 0.0,
+			}
+			position outside
+			{
+				offset = 0.0 -0.4725 -1.5989,
+				rotate = 0.0 0.0 0.0,
+				area = TruckBed,
+			}
+			anim enter
+			{
+				anim = Climb_WindowA,
+				rate = 0.33,
+			}
+			anim idle
+			{
+				anim = Idle,
+				rate = 1.0,
+			}
+			anim exit
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+			}
+			anim openDoor
+			{
+				anim = WindowOpenSuccess,
+				rate = 0.3,
+			}
+			anim closeDoor
+			{
+				anim = Attack_Shove,
+				rate = 0.3,
+			}
+		}
+		passenger VanTrunkFrontRight
+		{
+			hasRoof = true,
+			door = DoorRear,
+			area = TruckBed,
+			position inside
+			{
+				offset = -0.1923 -0.0989 -0.15,
+				rotate = 0.0 0.0 0.0,
+			}
+			position outside
+			{
+				offset = 0.0 -0.4725 -1.5989,
+				rotate = 0.0 0.0 0.0,
+				area = TruckBed,
+			}
+			anim enter
+			{
+				anim = Climb_WindowA,
+				rate = 0.33,
+			}
+			anim idle
+			{
+				anim = Idle,
+				rate = 1.0,
+			}
+			anim exit
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+			}
+			anim openDoor
+			{
+				anim = WindowOpenSuccess,
+				rate = 0.3,
+			}
+			anim closeDoor
+			{
+				anim = Attack_Shove,
+				rate = 0.3,
+			}
+		}
+		passenger VanTrunkRearLeft
+		{
+			hasRoof = true,
+			door = DoorRear,
+			area = TruckBed,
+			position inside
+			{
+				offset = 0.1923 -0.0989 -0.65,
+				rotate = 0.0 0.0 0.0,
+			}
+			position outside
+			{
+				offset = 0.0 -0.4725 -1.5989,
+				rotate = 0.0 0.0 0.0,
+				area = TruckBed,
+			}
+			anim enter
+			{
+				anim = Climb_WindowA,
+				rate = 0.33,
+			}
+			anim idle
+			{
+				anim = Idle,
+				rate = 1.0,
+			}
+			anim exit
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+			}
+			anim openDoor
+			{
+				anim = WindowOpenSuccess,
+				rate = 0.3,
+			}
+			anim closeDoor
+			{
+				anim = Attack_Shove,
+				rate = 0.3,
+			}
+		}
+		passenger VanTrunkRearRight
+		{
+			hasRoof = true,
+			door = DoorRear,
+			area = TruckBed,
+			position inside
+			{
+				offset = -0.1923 -0.0989 -0.65,
+				rotate = 0.0 0.0 0.0,
+			}
+			position outside
+			{
+				offset = 0.0 -0.4725 -1.5989,
+				rotate = 0.0 0.0 0.0,
+				area = TruckBed,
+			}
+			anim enter
+			{
+				anim = Climb_WindowA,
+				rate = 0.33,
+			}
+			anim idle
+			{
+				anim = Idle,
+				rate = 1.0,
+			}
+			anim exit
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+			}
+			anim openDoor
+			{
+				anim = WindowOpenSuccess,
+				rate = 0.3,
+			}
+			anim closeDoor
+			{
+				anim = Attack_Shove,
+				rate = 0.3,
+			}
+		}
+
+		/* Seat switching: between the cargo seats, and from the front cargo
+		   seats forward into the cab. (Not from the cab back: that would mean
+		   re-opening the vanilla cab seats, which this mod never touches.) */
+		passenger VanTrunkFrontLeft
+		{
+			switchSeat VanTrunkFrontRight
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat VanTrunkRearLeft
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat VanTrunkRearRight
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat FrontLeft
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat FrontRight
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+		}
+		passenger VanTrunkFrontRight
+		{
+			switchSeat VanTrunkFrontLeft
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat VanTrunkRearLeft
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat VanTrunkRearRight
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat FrontLeft
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat FrontRight
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+		}
+		passenger VanTrunkRearLeft
+		{
+			switchSeat VanTrunkFrontLeft
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat VanTrunkFrontRight
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat VanTrunkRearRight
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+		}
+		passenger VanTrunkRearRight
+		{
+			switchSeat VanTrunkFrontLeft
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat VanTrunkFrontRight
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat VanTrunkRearLeft
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+		}
+
+		part VanTrunkSeatFrontLeft
+		{
+			category = nodisplay,
+			area = TruckBed,
+			itemType = Base.NormalCarSeat,
+			container
+			{
+				seat = VanTrunkFrontLeft,
+				test = Vehicles.ContainerAccess.Seat,
+			}
+			lua
+			{
+				create = PickupPassengers.CreateBedSeat,
+				init = PickupPassengers.InitBedSeat,
+			}
+		}
+		part VanTrunkSeatFrontRight
+		{
+			category = nodisplay,
+			area = TruckBed,
+			itemType = Base.NormalCarSeat,
+			container
+			{
+				seat = VanTrunkFrontRight,
+				test = Vehicles.ContainerAccess.Seat,
+			}
+			lua
+			{
+				create = PickupPassengers.CreateBedSeat,
+				init = PickupPassengers.InitBedSeat,
+			}
+		}
+		part VanTrunkSeatRearLeft
+		{
+			category = nodisplay,
+			area = TruckBed,
+			itemType = Base.NormalCarSeat,
+			container
+			{
+				seat = VanTrunkRearLeft,
+				test = Vehicles.ContainerAccess.Seat,
+			}
+			lua
+			{
+				create = PickupPassengers.CreateBedSeat,
+				init = PickupPassengers.InitBedSeat,
+			}
+		}
+		part VanTrunkSeatRearRight
+		{
+			category = nodisplay,
+			area = TruckBed,
+			itemType = Base.NormalCarSeat,
+			container
+			{
+				seat = VanTrunkRearRight,
+				test = Vehicles.ContainerAccess.Seat,
+			}
+			lua
+			{
+				create = PickupPassengers.CreateBedSeat,
+				init = PickupPassengers.InitBedSeat,
+			}
+		}
+	}
+
+	template vehicle PickupPassengers_StepVanTrunk
+	{
+		passenger VanTrunkFrontLeft
+		{
+			hasRoof = true,
+			door = DoorRear,
+			area = TruckBed,
+			position inside
+			{
+				offset = 0.1923 -0.1429 -0.15,
+				rotate = 0.0 0.0 0.0,
+			}
+			position outside
+			{
+				offset = 0.0 -0.5769 -1.5989,
+				rotate = 0.0 0.0 0.0,
+				area = TruckBed,
+			}
+			anim enter
+			{
+				anim = Climb_WindowA,
+				rate = 0.33,
+			}
+			anim idle
+			{
+				anim = Idle,
+				rate = 1.0,
+			}
+			anim exit
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+			}
+			anim openDoor
+			{
+				anim = WindowOpenSuccess,
+				rate = 0.3,
+			}
+			anim closeDoor
+			{
+				anim = Attack_Shove,
+				rate = 0.3,
+			}
+		}
+		passenger VanTrunkFrontRight
+		{
+			hasRoof = true,
+			door = DoorRear,
+			area = TruckBed,
+			position inside
+			{
+				offset = -0.1923 -0.1429 -0.15,
+				rotate = 0.0 0.0 0.0,
+			}
+			position outside
+			{
+				offset = 0.0 -0.5769 -1.5989,
+				rotate = 0.0 0.0 0.0,
+				area = TruckBed,
+			}
+			anim enter
+			{
+				anim = Climb_WindowA,
+				rate = 0.33,
+			}
+			anim idle
+			{
+				anim = Idle,
+				rate = 1.0,
+			}
+			anim exit
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+			}
+			anim openDoor
+			{
+				anim = WindowOpenSuccess,
+				rate = 0.3,
+			}
+			anim closeDoor
+			{
+				anim = Attack_Shove,
+				rate = 0.3,
+			}
+		}
+		passenger VanTrunkRearLeft
+		{
+			hasRoof = true,
+			door = DoorRear,
+			area = TruckBed,
+			position inside
+			{
+				offset = 0.1923 -0.1429 -0.65,
+				rotate = 0.0 0.0 0.0,
+			}
+			position outside
+			{
+				offset = 0.0 -0.5769 -1.5989,
+				rotate = 0.0 0.0 0.0,
+				area = TruckBed,
+			}
+			anim enter
+			{
+				anim = Climb_WindowA,
+				rate = 0.33,
+			}
+			anim idle
+			{
+				anim = Idle,
+				rate = 1.0,
+			}
+			anim exit
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+			}
+			anim openDoor
+			{
+				anim = WindowOpenSuccess,
+				rate = 0.3,
+			}
+			anim closeDoor
+			{
+				anim = Attack_Shove,
+				rate = 0.3,
+			}
+		}
+		passenger VanTrunkRearRight
+		{
+			hasRoof = true,
+			door = DoorRear,
+			area = TruckBed,
+			position inside
+			{
+				offset = -0.1923 -0.1429 -0.65,
+				rotate = 0.0 0.0 0.0,
+			}
+			position outside
+			{
+				offset = 0.0 -0.5769 -1.5989,
+				rotate = 0.0 0.0 0.0,
+				area = TruckBed,
+			}
+			anim enter
+			{
+				anim = Climb_WindowA,
+				rate = 0.33,
+			}
+			anim idle
+			{
+				anim = Idle,
+				rate = 1.0,
+			}
+			anim exit
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+			}
+			anim openDoor
+			{
+				anim = WindowOpenSuccess,
+				rate = 0.3,
+			}
+			anim closeDoor
+			{
+				anim = Attack_Shove,
+				rate = 0.3,
+			}
+		}
+
+		/* Seat switching: between the cargo seats, and from the front cargo
+		   seats forward into the cab. (Not from the cab back: that would mean
+		   re-opening the vanilla cab seats, which this mod never touches.) */
+		passenger VanTrunkFrontLeft
+		{
+			switchSeat VanTrunkFrontRight
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat VanTrunkRearLeft
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat VanTrunkRearRight
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat FrontLeft
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat FrontRight
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+		}
+		passenger VanTrunkFrontRight
+		{
+			switchSeat VanTrunkFrontLeft
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat VanTrunkRearLeft
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat VanTrunkRearRight
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat FrontLeft
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat FrontRight
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+		}
+		passenger VanTrunkRearLeft
+		{
+			switchSeat VanTrunkFrontLeft
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat VanTrunkFrontRight
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat VanTrunkRearRight
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+		}
+		passenger VanTrunkRearRight
+		{
+			switchSeat VanTrunkFrontLeft
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat VanTrunkFrontRight
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+			switchSeat VanTrunkRearLeft
+			{
+				anim = Climb_WindowB,
+				rate = 0.23,
+				sound = VehicleChangeSeat,
+			}
+		}
+
+		part VanTrunkSeatFrontLeft
+		{
+			category = nodisplay,
+			area = TruckBed,
+			itemType = Base.NormalCarSeat,
+			container
+			{
+				seat = VanTrunkFrontLeft,
+				test = Vehicles.ContainerAccess.Seat,
+			}
+			lua
+			{
+				create = PickupPassengers.CreateBedSeat,
+				init = PickupPassengers.InitBedSeat,
+			}
+		}
+		part VanTrunkSeatFrontRight
+		{
+			category = nodisplay,
+			area = TruckBed,
+			itemType = Base.NormalCarSeat,
+			container
+			{
+				seat = VanTrunkFrontRight,
+				test = Vehicles.ContainerAccess.Seat,
+			}
+			lua
+			{
+				create = PickupPassengers.CreateBedSeat,
+				init = PickupPassengers.InitBedSeat,
+			}
+		}
+		part VanTrunkSeatRearLeft
+		{
+			category = nodisplay,
+			area = TruckBed,
+			itemType = Base.NormalCarSeat,
+			container
+			{
+				seat = VanTrunkRearLeft,
+				test = Vehicles.ContainerAccess.Seat,
+			}
+			lua
+			{
+				create = PickupPassengers.CreateBedSeat,
+				init = PickupPassengers.InitBedSeat,
+			}
+		}
+		part VanTrunkSeatRearRight
+		{
+			category = nodisplay,
+			area = TruckBed,
+			itemType = Base.NormalCarSeat,
+			container
+			{
+				seat = VanTrunkRearRight,
+				test = Vehicles.ContainerAccess.Seat,
+			}
+			lua
+			{
+				create = PickupPassengers.CreateBedSeat,
+				init = PickupPassengers.InitBedSeat,
+			}
+		}
+	}
+
+	/* ---- Vans ---- */
+	vehicle Van
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanAmbulance
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanBeckmans
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanBrewsterHarbin
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanBuilder
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanCarpenter
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanCoastToCoast
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanDeerValley
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanFossoil
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanGardenGods
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanGardener
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanGreenes
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanJohnMcCoy
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanJonesFabrication
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanKerrHomes
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanKnobCreekGas
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanKnoxCom
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanKorshunovs
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanLouisvilleLandscaping
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanMail
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanMccoy
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanMechanic
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanMeltingPointMetal
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanMetalheads
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanMetalworker
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanMicheles
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanMobileMechanics
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanMooreMechanics
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanOldMill
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanOvoFarm
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanPennSHam
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanPlattAuto
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanPluggedInElectrics
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanRadio
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanRadio_3N
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanRiversideFabrication
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanRosewoodworking
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanSchwabSheetMetal
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanSpiffo
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanTreyBaines
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanUncloggers
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanUtility
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle VanWPCarpentry
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle Van_Blacksmith
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle Van_BugWipers
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle Van_Charlemange_Beer
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle Van_CraftSupplies
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle Van_Glass
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle Van_HeritageTailors
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle Van_KnoxDisti
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle Van_Leather
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle Van_LectroMax
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle Van_Locksmith
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle Van_Masonry
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle Van_MassGenFac
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle Van_Perfick_Potato
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle Van_Transit
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+	vehicle Van_VoltMojo
+	{
+		template = PickupPassengers_VanTrunk,
+		seats = 6,
+	}
+
+	/* ---- Step vans ---- */
+	vehicle StepVan
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVanAirportCatering
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVanMail
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_Blacksmith
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_Butchers
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_Cereal
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_Citr8
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_CompleteRepairShop
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_Florist
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_Genuine_Beer
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_Glass
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_Heralds
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_HuangsLaundry
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_Jorgensen
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_LouisvilleMotorShop
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_LouisvilleSWAT
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_MarineBites
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_Masonry
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_Mechanic
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_MobileLibrary
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_Plonkies
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_Propane
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_RandisPlants
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_Scarlet
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_SmartKut
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_SouthEasternHosp
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_SouthEasternPaint
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_USL
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+	vehicle StepVan_Zippee
+	{
+		template = PickupPassengers_StepVanTrunk,
+		seats = 6,
+	}
+}

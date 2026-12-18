@@ -7,6 +7,8 @@
     "ContextMenu_PP_HopOutRight": "Hop out (right side)",
     "ContextMenu_PP_JumpOutLeft": "Jump out! (left side)",
     "ContextMenu_PP_JumpOutRight": "Jump out! (right side)",
+    "ContextMenu_PP_HopOut": "Hop out",
+    "ContextMenu_PP_JumpOut": "Jump out!",
     "ContextMenu_PP_MoveOtherSide": "Move to other side of bed",
     "ContextMenu_PP_ExitTailgate": "Climb out (tailgate)",
     "ContextMenu_PP_CrawlToCabin": "Crawl into the cabin (%1)",

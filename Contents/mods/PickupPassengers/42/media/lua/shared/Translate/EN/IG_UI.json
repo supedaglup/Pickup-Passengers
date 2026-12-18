@@ -2,8 +2,18 @@
     "IGUI_PP_BedBlocked": "Tailgate blocked",
     "IGUI_PP_SideTaken": "Someone is already there",
     "IGUI_PP_TruckMoving": "The truck is moving",
+    "IGUI_PP_NoRoomBed": "Not enough room in the truck bed",
+    "IGUI_PP_NoRoomTrunk": "Not enough room in the back",
     "IGUI_SeatTruckBedLeft": "Truck Bed (left)",
     "IGUI_SeatTruckBedRight": "Truck Bed (right)",
     "IGUI_VehiclePartSeatTruckBedLeft": "Truck Bed Seat (left)",
-    "IGUI_VehiclePartSeatTruckBedRight": "Truck Bed Seat (right)"
+    "IGUI_VehiclePartSeatTruckBedRight": "Truck Bed Seat (right)",
+    "IGUI_SeatVanTrunkFrontLeft": "Cargo Front Left",
+    "IGUI_SeatVanTrunkFrontRight": "Cargo Front Right",
+    "IGUI_SeatVanTrunkRearLeft": "Cargo Rear Left",
+    "IGUI_SeatVanTrunkRearRight": "Cargo Rear Right",
+    "IGUI_VehiclePartVanTrunkSeatFrontLeft": "Cargo Seat (front left)",
+    "IGUI_VehiclePartVanTrunkSeatFrontRight": "Cargo Seat (front right)",
+    "IGUI_VehiclePartVanTrunkSeatRearLeft": "Cargo Seat (rear left)",
+    "IGUI_VehiclePartVanTrunkSeatRearRight": "Cargo Seat (rear right)"
 }

@@ -79,6 +79,7 @@ local function onPlayerUpdate(playerObj)
 		return
 	end
 	if not PP.isRidingInBed(playerObj) then return end
+	if PP.bedCovered(vehicle) then return end -- covered bed: safe like a car seat
 	if not PP.option("StumbleEnabled") then return end
 
 	local st = getState(playerObj)

@@ -105,7 +105,7 @@ Simplicity and robustness were asked for, so the vanilla rules apply unchanged: 
 
 ## 8. Weight
 
-Not modelled. Vanilla B42's vehicle mass handling for passengers needs to be checked in-game before deciding whether bed riders should additionally reduce trunk capacity or affect handling; doing it blind risks desyncing container capacity in multiplayer.
+Since v0.5.0 riders count toward the bed / van cargo container's weight capacity. See section 12c.
 
 ## 9. Things that must still be verified in game
 
@@ -228,10 +228,84 @@ Fallback if (1) or (2) turn out bad: a speed switch. Above a sandbox speed the r
 
 ### 11g. Real zombie swings, smashing the rear window, no endless actions
 
-- **Zombie attacks follow real swings.** Every half second the mod lists the zombies within reach of the rider (standing, not crawling or knocked down) and calls `setTarget(rider)` on them; the earlier log showed zombies did not target a standing rider. Every frame it reads each one's `AttackOutcome` animation variable. When that switches to `"start"`, a swing has begun. About 0.4 s later that swing either grabs the rider (`ZombieGrabChance`, now **% per attack**) or has a 50 % chance to land a wound (`PP.applyZombieHit` on the server). If no swing is seen within 4 s of a zombie being in reach, a timer (one swing per 1.2–1.8 s) stands in, and the log says so. The game's attack check itself never connects at bed height.
+- **Zombie attacks follow real swings.** Every half second the mod lists the zombies within reach of the rider (standing, not crawling or knocked down) and calls `setTarget(rider)` on them; the earlier log showed zombies did not target a standing rider. Every frame it reads each one's `AttackOutcome` animation variable. When that switches to `"start"`, a swing has begun. About 0.4 s later that swing either grabs the rider (`ZombieGrabChance`, now **% per attack**; since v0.5.0 `ZombieGrabChanceStopped`, scaled by speed, see 12a) or has a 50 % chance to land a wound (`PP.applyZombieHit` on the server). If no swing is seen within 4 s of a zombie being in reach, a timer (one swing per 1.2–1.8 s) stands in, and the log says so. The game's attack check itself never connects at bed height.
 - **Endless actions:** the game's walk-there-first actions (`ISPathFindAction`, `ISWalkToTimedAction`), used for entering a seat, smashing a window from outside or opening containers, could never arrive while a rider is held on the bed. They now cancel themselves for riders. While an action runs, the bed hold stops forcing the facing and unlocks movement, so an action that turns the player can finish.
 - **Seat choice while riding** (`ISVehicleMenu.processEnter`):
   - the other bed side moves you over;
   - a cabin seat crawls through a broken or missing rear window;
   - otherwise, with the truck stopped, you climb off and the game walks you to the door.
 - **Smash rear window** from the bed (right-click or V) and from the cabin (V) queues the game's own `ISSmashVehicleWindow` on `WindshieldRear`.
+
+## 12. v0.5.0: grab scaling, V menu on the bed, rider weight, vans, bed covers
+
+Test log before this version:
+- Crawling through the rear window into seat 0 worked.
+- Zombies next to a bed rider never start an attack animation (`AttackOutcome` stays empty), so the timer fallback from 11g is what runs. The game's zombie attack does not reach a player at bed height. This version does not change that.
+
+### 12a. Zombie grab chance scales with speed
+
+The option `ZombieGrabChance` (15 %) is replaced by `ZombieGrabChanceStopped` (default 30 %, range 0–100).
+- It is renamed so existing saves and servers pick up the new default instead of keeping 15.
+- Per swing: `chance = ZombieGrabChanceStopped × (1 − speed / ZombieGrabSpeed)`, so 30 % stopped, 15 % at half the limit, 0 at the limit (`R.grabChance` in PP_BedRide.lua).
+- Above `ZombieGrabSpeed` there are no attacks at all, as before.
+
+### 12b. V menu on the bed
+
+A bed rider is an on-foot player. Vanilla `showRadialMenu` therefore builds the outside menu, which has nothing to offer from the bed. That menu stays empty, so vanilla never displays it, and the slices the mod added never showed.
+- Fix: for a rider, the hook skips vanilla and opens the menu itself, using the same calls as `showRadialMenuOutside` (position, `addToUIManager`, sounds, joypad focus). V again closes it.
+- Riding options (right-click and V): **Hop out** / **Jump out!** over the rider's own wall (same as E), Smash rear window or **Crawl into the cabin (seat)**, and **Move to other side** when it is free.
+
+### 12c. Riders take room in the bed / van cargo area
+
+How vanilla works:
+- The pickup bed (`TruckBedOpen`, capacity 110) and the van cargo area (`TruckBed`, 130; step van 160) are vehicle containers with a weight capacity.
+- Lua asks `ItemContainer:hasRoomFor()` before every transfer (`ISInventoryTransferAction:isValid`, `ISGrabItemAction`, the inventory pane's drag checks).
+- The inventory window shows `ISInventoryPage.loadWeight()`, which is `getCapacityWeight()`.
+- Players are not items, and vanilla does not count passengers against a trunk.
+
+What the mod does (PP_Load.lua):
+- **Rider load** = `getInventoryWeight()` (everything the rider carries, their own encumbrance) + `RiderSpace` (sandbox, default 5).
+- **Riders** are the bed-wall riders, van cargo seat passengers (`VanTrunk*`), and bed seat passengers while the bed is covered.
+- **Getting on** (bed wall, crawl from the cab, covered bed seat, van cargo seat, switching from the cab into a cargo seat) is refused with red text if contents + riders already aboard + you > capacity (`getEffectiveCapacity`).
+- **Riders aboard:** `ItemContainer.getCapacityWeight` and `.hasRoomFor` are wrapped through `__classmetatables[ItemContainer.class].__index`, the same way B42 workshop libraries reach Java methods.
+  - The wrap only adds the rider load for a vehicle part container named `TruckBedOpen` / `TruckBed`. Every other container is untouched.
+  - So the inventory window shows "contents + riders / capacity", and the game refuses items that no longer fit.
+  - Moving an item from a rider's own inventory into that bed is always allowed: the total stays the same.
+- **Limits:**
+  - Only Lua callers see the wrap. A check made inside Java (for example a server-side validation) still sees the plain contents.
+  - The truck's driving weight and handling are not changed.
+  - If the wrap can't be installed, the log says so and only the get-on check remains.
+- **Multiplayer:**
+  - A client does not know other players' full inventories, so each rider's client reports its own load (vehicle id + load) with the `riderLoad` command when it changes, and every 10 s.
+  - The server passes it to all clients, which count remote riders that are still in or right next to that vehicle.
+
+### 12d. Van cargo seats
+
+Vanilla 42.23 checked:
+- 58 drivable "Van" family vans (Van, VanMail, VanAmbulance, VanRadio, company vans) and 29 step vans have 2 seats, a `DoorRear` and a `TruckBed` cargo container.
+- The 9 `VanSeats*` vans already have 6 seats. Wrecks are left out.
+
+`PickupPassengers_Vans.txt` uses the same method as the pickups: two templates (`PickupPassengers_VanTrunk`, `PickupPassengers_StepVanTrunk`, which differ only in seat height), then one re-declaration per van with `seats = 6`.
+- **Passengers** `VanTrunkFrontLeft/FrontRight/RearLeft/RearRight` (seats 2–5):
+  - inside at the 6-seat van's x (±0.1923), z −0.15 / −0.65, at the cab seat height;
+  - `door = DoorRear`, outside at the rear doors (area `TruckBed`);
+  - the animations from vanilla `PassengerCommon` are written out, because that wildcard ran before these passengers existed.
+- **Normal vehicle seats:** vanilla enter and exit go through the rear doors (open, enter, close). Riders sit facing forward and are protected like any passenger, with no mod zombie code.
+- **Seat switching:** between the cargo seats, and from the front cargo seats into the cab. Switching from the cab back is not added, because it would mean re-opening the vanilla cab passengers from a template, which is unproven. The mod never touches them.
+- **Seat parts** `VanTrunkSeat*`: hidden (`nodisplay`), and given a car seat item by the same create/init hooks as the bed seats. They are deliberately not named `Seat*`, because the vans' `part Seat*` rule would make them removable seats.
+- **Startup check:** `PP.checkVans` logs `van check (...): N of 87 vans have cargo seats`. It reports wheels and seat count for any van that is off.
+
+### 12e. Bed covers
+
+There is no pickup bed cover in vanilla 42.23:
+- the pickups have no such part;
+- the only cover is the `UtilityTrailerCover` trailer.
+
+`PP.bedCovered(vehicle)` treats a pickup as covered while an item is installed in a part whose id contains cover / cap / shell / topper / canopy / tonneau (not seat or hubcap parts). A mod can also replace that function.
+
+While a bed is covered:
+- "Ride in truck bed" enters the bed seat with the vanilla passenger flow, facing forward and safe, with no wall-sit, standing, aiming or zombie grabs;
+- the bed-rider stumbles and the rear window crawl are off;
+- the seat counts toward the bed's weight like a van cargo seat.
+
+This path is untested, because no vanilla truck can reach it.

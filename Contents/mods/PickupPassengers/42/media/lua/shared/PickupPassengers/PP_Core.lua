@@ -12,10 +12,11 @@
 PickupPassengers = PickupPassengers or {}
 local PP = PickupPassengers
 
-PP.VERSION = "0.4.0"
+PP.VERSION = "0.5.0"
 
 -- Naming conventions (see the vehicle script file for the full explanation)
 PP.SEAT_ID_PREFIX   = "TruckBed"      -- passenger id prefix        -> bed seat
+PP.TRUNK_ID_PREFIX  = "VanTrunk"      -- passenger id prefix        -> van cargo seat
 PP.SEAT_AREA_PREFIX = "TruckBedSeat"  -- outside area prefix        -> bed seat
 PP.EXIT_AREA_LEFT   = "TruckBedExitLeft"
 PP.EXIT_AREA_RIGHT  = "TruckBedExitRight"
@@ -54,7 +55,8 @@ PP.DEFAULTS = {
 	ZombieAttack            = true,
 	ZombieGrab              = true,
 	ZombieGrabSpeed         = 8,
-	ZombieGrabChance        = 15,
+	ZombieGrabChanceStopped = 30,
+	RiderSpace              = 5,
 }
 
 function PP.option(name)
@@ -161,6 +163,59 @@ function PP.getOtherBedSeat(vehicle, seat)
 	return nil
 end
 
+---------------------------------------------------------------------------
+-- Bed cover and cargo seats
+---------------------------------------------------------------------------
+-- Vanilla 42.23 has no pickup bed cover. Mods that add one (a cap, shell,
+-- topper, canopy or tonneau part) are recognised by the part id while an
+-- item is installed in it. Another mod can also replace this function.
+local COVER_WORDS = { "cover", "cap", "shell", "topper", "canopy", "tonneau" }
+
+function PP.bedCovered(vehicle)
+	if not vehicle then return false end
+	local count = try(vehicle, "getPartCount") or 0
+	for i = 0, count - 1 do
+		local part = try(vehicle, "getPartByIndex", i)
+		local id = part and try(part, "getId")
+		if id and part:getInventoryItem() then
+			local lower = string.lower(id)
+			if not string.find(lower, "seat", 1, true) and not string.find(lower, "hubcap", 1, true) then
+				for _, w in ipairs(COVER_WORDS) do
+					if string.find(lower, w, 1, true) then return true end
+				end
+			end
+		end
+	end
+	return false
+end
+
+-- Is this a van cargo seat (one of the 4 added to the back of vans)?
+function PP.isTrunkSeat(vehicle, seat)
+	if not vehicle or seat == nil or seat < 0 then return false end
+	local script = vehicle:getScript()
+	local passenger = script and try(script, "getPassenger", seat)
+	local id = passenger and try(passenger, "getId")
+	return id ~= nil and startsWith(id, PP.TRUNK_ID_PREFIX)
+end
+
+-- A seat that rides in the cargo area like a normal passenger: a van cargo
+-- seat, or a bed seat while the bed is covered.
+function PP.isCargoSeat(vehicle, seat)
+	if PP.isTrunkSeat(vehicle, seat) then return true end
+	return PP.isBedSeat(vehicle, seat) and PP.bedCovered(vehicle)
+end
+
+-- The cargo container riders take room from (pickup bed / van trunk).
+function PP.cargoContainer(vehicle)
+	if not vehicle then return nil end
+	for _, id in ipairs({ "TruckBedOpen", "TruckBed" }) do
+		local part = try(vehicle, "getPartById", id)
+		local container = part and try(part, "getItemContainer")
+		if container then return container end
+	end
+	return nil
+end
+
 -- Is this bed seat free for this character? (The tailgate being blocked is
 -- checked separately, so the menu can still offer the seat and explain.)
 function PP.canEnterSeat(character, vehicle, seat)
@@ -197,6 +252,10 @@ PP.TEXT = {
 	ContextMenu_PP_HopOutRight     = "Hop out (right side)",
 	ContextMenu_PP_JumpOutLeft     = "Jump out! (left side)",
 	ContextMenu_PP_JumpOutRight    = "Jump out! (right side)",
+	ContextMenu_PP_HopOut          = "Hop out",
+	ContextMenu_PP_JumpOut         = "Jump out!",
+	IGUI_PP_NoRoomBed              = "Not enough room in the truck bed",
+	IGUI_PP_NoRoomTrunk            = "Not enough room in the back",
 	ContextMenu_PP_MoveOtherSide   = "Move to other side of bed",
 	ContextMenu_PP_ExitTailgate    = "Climb out (tailgate)",
 	ContextMenu_PP_CrawlToCabin    = "Crawl into the cabin (%1)",

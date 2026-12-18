@@ -151,6 +151,10 @@ function C.crawlToBed(p, v, side)
 		PP.sayBad(p, "IGUI_PP_SideTaken")
 		return
 	end
+	if PP.load and not PP.load.roomForRider(p, v) then
+		PP.sayBad(p, "IGUI_PP_NoRoomBed")
+		return
+	end
 	ISTimedActionQueue.add(ISCrawlRearWindow:new(p, v, nil, side))
 end
 
@@ -179,6 +183,7 @@ function C.optionsFromCabin(p)
 	if not v then return options end
 	local info = PP.getInfo(v)
 	if not info or not info.hasBed then return options end
+	if PP.bedCovered(v) then return options end -- covered bed: ride it as a passenger
 	local seat = v:getSeat(p)
 	if info.isBed[seat] then return options end
 	if C.rearWindowPart(v) then
