@@ -14,7 +14,7 @@ Works on every vanilla pickup (all 29 variants):
 
 Spiritual successor to *Rideable Truckbed* (Build 41), rebuilt from scratch for Build 42. **No vanilla files are replaced**, so it stacks cleanly with other vehicle mods.
 
-> **Status: v0.5.5, in testing.** Tested in single player. Multiplayer is not tested yet (see "Multiplayer" below).
+> **Status: v0.5.6, in testing.** Tested in single player. Multiplayer is not tested yet (see "Multiplayer" below).
 
 ---
 
@@ -33,6 +33,7 @@ Spiritual successor to *Rideable Truckbed* (Build 41), rebuilt from scratch for 
 | Zombies | Riders up on the bed are never attacked directly. Zombies attack the **truck** instead: a zombie that comes for a bed rider walks up to the bed right next to them (or behind the tailgate) and bangs on the truck with the game's own door-bang animation, also when nobody is in the cab. Zombies after someone in the cab bang on it the vanilla way, which counts too. Each bang on a stopped or slow truck can knock every bed rider off (15 % per hit for a sitting rider with the truck stopped, falling with speed to none at the max speed). Standing makes it half as likely while the truck stands still and twice as likely while it moves. You land **on your back** beside the truck, on the side you sat on, where zombies attack you as usual. |
 | PvP | Bed riders are normal players for PvP: they can be shot, and a melee hit the game lets land on them does normal damage. A player on the ground swinging a melee weapon (or fists) at the bed of a truck with riders, without hitting a rider, hits the truck bed: every rider on it gets the same knock-off chance as from a zombie bang, and falls off on their own side. Only where PvP is allowed: the server's PvP option, the PvP safety rules (at least one of the two players in PvP mode) and non-PvP zones, as in vanilla. |
 | Room in the bed / back | Riders count toward the bed's or van cargo area's weight capacity: everything they carry plus a little for their body (sandbox). You can't get on if it would go over (**Not enough room in the truck bed / in the back**), and while riders are aboard the container shows their weight and takes less cargo, like a full trunk. Moving items from your own pockets into the bed is always allowed. |
+| Reaching the cargo | Riders can always open the bed or cargo area they ride in, whatever the tailgate, hatch or rear doors are doing: you sit right next to it. The hidden seats behind the added seats have no storage of their own, so they never add room to a van or truck. |
 | Vans | Every drivable 2-seat van (87: the Van family and all step vans) gets **4 cargo seats** in the back. They are normal passenger seats: you get in and out through the rear doors, sit facing forward, and are as safe as any car passenger. Pick them in the game's own seat menu (V → seats, or right-click → Enter). The front cargo seats can move up into the cab. |
 | Dash Bulldriver (bed cap) | The Bulldriver's cap is part of the truck and can't be removed. Its 2 bed spots are normal passenger seats like the van ones: open the rear hatch and climb in, sit facing forward under the cap, safe like any car passenger. No standing, aiming, wall riding or knock-offs. They take room in its cargo area. Modded removable covers (a part named like cover, cap, shell, topper, canopy or tonneau) work the same way while installed. |
 | Rear window | From the bed or the cabin: **Smash rear window** (the game's own smash action). Once it is smashed or removed, riders can **Crawl into the cabin** (a free seat) and people in the cabin can **Crawl into the truck bed** from the V menu, about 4 s, also while moving. Picking a cabin seat in the game's own menus while on the bed does the same, or (window intact, truck stopped) climbs off and walks to the door. |
@@ -106,6 +107,7 @@ Contents/mods/PickupPassengers/42/
     lua/client/PickupPassengers/PP_BedHits.lua       <- PvP: melee swings at the truck bed can knock riders off
     lua/client/PickupPassengers/PP_Menu.lua          <- climb-in menu options, interact key, guards
     lua/client/PickupPassengers/PP_Load.lua          <- riders count toward bed / van cargo weight
+    lua/shared/PickupPassengers/PP_TrunkAccess.lua   <- riders can open the cargo they sit in; seats have no storage
     lua/client/PickupPassengers/PP_RearWindow.lua    <- smash the rear window, crawl between bed and cabin
     lua/client/PickupPassengers/PP_ExitTruckBed.lua  <- (older seat-based riding, kept as a fallback)
     lua/client/PickupPassengers/PP_Standing.lua      <- (older seat-based riding, kept as a fallback)

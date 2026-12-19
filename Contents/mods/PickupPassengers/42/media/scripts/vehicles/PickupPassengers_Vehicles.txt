@@ -139,7 +139,9 @@ module Base
 		   itemType is written like vanilla: the game appends the truck's
 		   mechanic type while loading (NormalCarSeat2 on pickups). The create
 		   hook gives new trucks their seat item, the init hook gives it to
-		   trucks already in a save. */
+		   trucks already in a save.
+		   They have no storage (test = PickupPassengers.SeatNoStorage, see
+		   PP_TrunkAccess.lua): riders use the bed itself. */
 		part SeatTruckBedLeft
 		{
 			category = nodisplay,
@@ -148,7 +150,7 @@ module Base
 			container
 			{
 				seat = TruckBedLeft,
-				test = Vehicles.ContainerAccess.Seat,
+				test = PickupPassengers.SeatNoStorage,
 			}
 			lua
 			{
@@ -164,7 +166,7 @@ module Base
 			container
 			{
 				seat = TruckBedRight,
-				test = Vehicles.ContainerAccess.Seat,
+				test = PickupPassengers.SeatNoStorage,
 			}
 			lua
 			{
@@ -319,7 +321,7 @@ module Base
 			container
 			{
 				seat = TruckBedLeft,
-				test = Vehicles.ContainerAccess.Seat,
+				test = PickupPassengers.SeatNoStorage,
 			}
 			lua
 			{
@@ -335,7 +337,7 @@ module Base
 			container
 			{
 				seat = TruckBedRight,
-				test = Vehicles.ContainerAccess.Seat,
+				test = PickupPassengers.SeatNoStorage,
 			}
 			lua
 			{

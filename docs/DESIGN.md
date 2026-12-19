@@ -401,3 +401,14 @@ The user found knock-offs far too easy. They asked for:
   It applies to zombie bangs and PvP bed hits (both go through `R.onTruckBang`). The roll is out of 1000, so fractional percentages count.
 - **Side.** Every knock-off, crash throw and bump throw calls `R.dismount(p, r.side, ...)`. `R.dismount` already falls back to the other side or the tailgate if that side is blocked.
 - **Bumps.** New option `BumpFallOffChance` (default 20). When a standing rider's stumble roll hits, that share of the stumbles throws them off instead of sitting them down. In a crash (speed drop of at least `CrashThreshold`) it's twice that. `ThrownOnCrash` still forces a throw at 30 km/h or more. A throw is a knock-down landing, hurt by speed (`PP.requestLandingHurt`). Seated riders still never stumble.
+
+### 13f. v0.5.6: riders reach their cargo; the added seats have no storage
+The user asked that a rider can always open the bed or cargo area they sit in, door open or not. They also noticed that the van cargo seats added storage: every seat part has a container, so 4 extra seat containers showed up in the van's inventory.
+
+- **Access** (new `PP_TrunkAccess.lua`, shared). Vanilla decides access with the container's `test` function from the vehicle script (`Vehicles.ContainerAccess.*`). Vanilla knows nothing of riders:
+  - `TruckBedOpen` (Chevalier D6) wants the player on foot in the bed's area;
+  - `TruckBed` (Bulldriver) refuses anyone in a vehicle;
+  - `TruckBedOpenInside` (vans) lets in only "SeatRear" seats once a vehicle has more than 2 seats. That also cut the **cab** seats of 2-seat vans off from the cargo area as soon as our 4 cargo seats were added. This was an unintended v0.5.0 regression.
+
+  The three functions are wrapped at `OnGameBoot` (Vehicles.lua is in the server folder, which loads after shared). For the `TruckBed` / `TruckBedOpen` part only, the wrapper returns true when the player rides that cargo area (`PP.ridesCargoOf`), or sits in the cab of a van that got cargo seats (vanilla 2-seat van behaviour). Otherwise it calls the original. Who rides: a cargo seat (`PP.isCargoSeat`), a local bed rider (`PP.ride`), or on the server the `riderLoad` reports (`PP.serverRiders`, within 3.5 tiles). `canAccessContainer` true also stops `luautils.walkToContainer` from pathing a bed rider off the bed.
+- **No seat storage.** The hidden seat parts (`SeatTruckBed*`, `VanTrunkSeat*`) now use `test = PickupPassengers.SeatNoStorage`. It hides the seat container unless it still holds items from an older version (then the vanilla `Seat` rule applies, so they can be taken out). The client's `hasRoomFor` wrap (PP_Load.lua) refuses any item for those containers. The parts keep their container, because the engine needs it to link the part to the seat.

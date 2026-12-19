@@ -48,6 +48,11 @@ local function onClientCommand(module, command, player, args)
 		-- A rider's weight in a bed / van cargo area: pass it on to every
 		-- client so all of them count it (PP_Load.lua).
 		local load = math.max(0, math.min(1000, tonumber(args.load) or 0))
+		-- Also remembered here, so the server lets riders reach that cargo
+		-- area (PP_TrunkAccess.lua).
+		local vid = tonumber(args.vehicle) or -1
+		PP.serverRiders = PP.serverRiders or {}
+		PP.serverRiders[player:getOnlineID()] = vid ~= -1 and vid or nil
 		sendServerCommand(PP.COMMAND_MODULE, "riderLoad",
 			{ id = player:getOnlineID(), vehicle = tonumber(args.vehicle) or -1, load = load })
 	end

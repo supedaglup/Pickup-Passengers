@@ -188,6 +188,10 @@ local function installWrappers()
 		elseif b ~= nil then res = orig_hasRoomFor(self, a, b)
 		else res = orig_hasRoomFor(self, a) end
 		if not res then return res end
+		-- The hidden seat parts behind the added seats have no storage
+		-- (PP_TrunkAccess.lua): riders use the bed / cargo area instead.
+		local okSeat, isSeat = pcall(function() return PP.isRiderSeatPart(self:getVehiclePart()) end)
+		if okSeat and isSeat then return false end
 		local ok, fits = pcall(fitsWithRiders, self, a, b)
 		if ok and fits == false then return false end
 		return res

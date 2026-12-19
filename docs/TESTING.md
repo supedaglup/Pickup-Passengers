@@ -1,4 +1,4 @@
-# In-game test checklist (v0.5.5)
+# In-game test checklist (v0.5.6)
 
 Test in single player first, then on the dedicated server with two players. Make sure the game is **not paused** when you right-click; the game opens no right-click menus while paused.
 
@@ -104,3 +104,11 @@ After a test, open `C:\Users\<you>\Zomboid\console.txt` and search for `PickupPa
 
 ## Reporting back
 For each failed item: what you did, what happened, and a screenshot if it's about position. I can read `console.txt` myself.
+
+## K. Reaching the cargo (v0.5.6)
+- [ ] Chevalier D6: sitting on the bed wall, the inventory window shows the **truck bed** and you can move items in and out without climbing off.
+- [ ] Dash Bulldriver: in a bed seat with the rear hatch **closed**, the truck bed shows and works.
+- [ ] Van: in a cargo seat with the rear doors **closed**, the van's cargo area shows and works.
+- [ ] Van: the **driver and front passenger** can also reach the cargo area, as in vanilla.
+- [ ] No extra "seat" containers show up for the added seats (van, Bulldriver, or standing behind a Chevalier).
+- [ ] `console.txt` shows `riders can reach their truck bed / van cargo (3/3 access rules)`.

@@ -319,7 +319,7 @@ module Base
 			container
 			{
 				seat = VanTrunkFrontLeft,
-				test = Vehicles.ContainerAccess.Seat,
+				test = PickupPassengers.SeatNoStorage,
 			}
 			lua
 			{
@@ -335,7 +335,7 @@ module Base
 			container
 			{
 				seat = VanTrunkFrontRight,
-				test = Vehicles.ContainerAccess.Seat,
+				test = PickupPassengers.SeatNoStorage,
 			}
 			lua
 			{
@@ -351,7 +351,7 @@ module Base
 			container
 			{
 				seat = VanTrunkRearLeft,
-				test = Vehicles.ContainerAccess.Seat,
+				test = PickupPassengers.SeatNoStorage,
 			}
 			lua
 			{
@@ -367,7 +367,7 @@ module Base
 			container
 			{
 				seat = VanTrunkRearRight,
-				test = Vehicles.ContainerAccess.Seat,
+				test = PickupPassengers.SeatNoStorage,
 			}
 			lua
 			{
@@ -668,7 +668,7 @@ module Base
 			container
 			{
 				seat = VanTrunkFrontLeft,
-				test = Vehicles.ContainerAccess.Seat,
+				test = PickupPassengers.SeatNoStorage,
 			}
 			lua
 			{
@@ -684,7 +684,7 @@ module Base
 			container
 			{
 				seat = VanTrunkFrontRight,
-				test = Vehicles.ContainerAccess.Seat,
+				test = PickupPassengers.SeatNoStorage,
 			}
 			lua
 			{
@@ -700,7 +700,7 @@ module Base
 			container
 			{
 				seat = VanTrunkRearLeft,
-				test = Vehicles.ContainerAccess.Seat,
+				test = PickupPassengers.SeatNoStorage,
 			}
 			lua
 			{
@@ -716,7 +716,7 @@ module Base
 			container
 			{
 				seat = VanTrunkRearRight,
-				test = Vehicles.ContainerAccess.Seat,
+				test = PickupPassengers.SeatNoStorage,
 			}
 			lua
 			{
